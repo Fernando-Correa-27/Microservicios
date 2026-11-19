@@ -46,6 +46,17 @@ public class GlobalExceptionHandler {
         return respuesta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
+    /**
+     * GLAB-S14: el circuito esta abierto o el bulkhead rechazo la llamada.
+     * El 503 sigue el mismo contrato JSON del resto de errores.
+     */
+    @ExceptionHandler({io.github.resilience4j.circuitbreaker.CallNotPermittedException.class,
+            io.github.resilience4j.bulkhead.BulkheadFullException.class})
+    public ResponseEntity<Map<String, Object>> manejarResiliencia(RuntimeException ex) {
+        return respuesta(HttpStatus.SERVICE_UNAVAILABLE,
+                "El servicio dependiente no acepta mas llamadas (circuito abierto o bulkhead lleno)");
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> manejarConflicto(DataIntegrityViolationException ex) {
         return respuesta(HttpStatus.CONFLICT, "El recurso infringe una restricción de unicidad o integridad");

@@ -1,0 +1,2 @@
+﻿{"codigo":"404","mensaje":"Recurso no encontrado en el servicio remoto","timestamp":"2026-11-19T02:11:23.8467797"}
+HTTP=404

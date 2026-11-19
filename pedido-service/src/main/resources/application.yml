@@ -5,6 +5,19 @@ spring:
     active: dev
   config:
     import: optional:configserver:http://localhost:8888
+  cloud:
+    openfeign:
+      client:
+        config:
+          # GLAB-S14: Retry para cliente (demora de 5 s => read-timeout 3000 ms).
+          cliente-service:
+            connect-timeout: 2000
+            read-timeout: 3000
+          # GLAB-S14: Bulkhead para producto (demora de 10 s => read-timeout 15000 ms,
+          # asi las llamadas admitidas terminan y el bulkhead rechaza el exceso).
+          producto-service:
+            connect-timeout: 2000
+            read-timeout: 15000
 
 # GLAB-S14: Eureka se queda en la configuracion local (no en config-repo).
 eureka:
@@ -20,3 +33,64 @@ eureka:
     prefer-ip-address: false
     lease-renewal-interval-in-seconds: 5
     lease-expiration-duration-in-seconds: 10
+
+# GLAB-S14: Resilience4j tambien se queda en local.
+resilience4j:
+  circuitbreaker:
+    instances:
+      clienteService:
+        registerHealthIndicator: true
+        slidingWindowSize: 5
+        minimumNumberOfCalls: 3
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+      productoService:
+        registerHealthIndicator: true
+        slidingWindowSize: 5
+        minimumNumberOfCalls: 3
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+  retry:
+    instances:
+      clienteRetry:
+        maxAttempts: 3
+        waitDuration: 2s
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+      productoRetry:
+        maxAttempts: 3
+        waitDuration: 2s
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+  bulkhead:
+    instances:
+      clienteBulkhead:
+        maxConcurrentCalls: 2
+        maxWaitDuration: 1s
+      productoBulkhead:
+        maxConcurrentCalls: 2
+        maxWaitDuration: 1s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,circuitbreakerevents,retries,retryevents,bulkheads,bulkheadevents
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true

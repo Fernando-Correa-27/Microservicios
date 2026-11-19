@@ -5,6 +5,17 @@ spring:
     active: dev
   config:
     import: optional:configserver:http://localhost:8888
+  cloud:
+    openfeign:
+      client:
+        config:
+          # GLAB-S14: Retry necesita que el timeout sea MENOR que la demora de 5 s.
+          # Para la prueba de Bulkhead se reinicia con read-timeout=15000 (la demora
+          # de 10 s debe terminar en las llamadas admitidas).
+          # En Spring Cloud OpenFeign estos valores se bindean como milisegundos.
+          categoria-service:
+            connect-timeout: 2000
+            read-timeout: 3000
 
 # GLAB-S14: Eureka se queda en la configuracion local (no en config-repo).
 eureka:
@@ -20,3 +31,47 @@ eureka:
     prefer-ip-address: false
     lease-renewal-interval-in-seconds: 5
     lease-expiration-duration-in-seconds: 10
+
+# GLAB-S14: Resilience4j tambien se queda en local.
+# El fallback vive solo en la anotacion mas externa (Retry).
+resilience4j:
+  circuitbreaker:
+    instances:
+      categoriaService:
+        registerHealthIndicator: true
+        slidingWindowSize: 5
+        minimumNumberOfCalls: 3
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        # Un 404 de negocio no es falla del circuito. Tampoco lo son los
+        # rechazos del bulkhead ni el propio circuito abierto.
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+  retry:
+    instances:
+      categoriaRetry:
+        maxAttempts: 3
+        waitDuration: 2s
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+  bulkhead:
+    instances:
+      categoriaBulkhead:
+        maxConcurrentCalls: 2
+        maxWaitDuration: 1s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,circuitbreakerevents,retries,retryevents,bulkheads,bulkheadevents
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true

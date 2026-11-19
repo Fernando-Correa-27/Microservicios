@@ -1,7 +1,5 @@
 package com.tecsup.services;
 
-import com.tecsup.client.ClienteClient;
-import com.tecsup.client.ProductoClient;
 import com.tecsup.dto.ClienteDTO;
 import com.tecsup.dto.PedidoDTO;
 import com.tecsup.dto.PedidoResponseDTO;
@@ -14,53 +12,53 @@ import feign.FeignException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class PedidoService {
 
     private final PedidoRepository repository;
-    private final ClienteClient clienteClient;
-    private final ProductoClient productoClient;
+    private final ClienteCircuitService clienteCircuitService;
+    private final ProductoCircuitService productoCircuitService;
 
-    public PedidoService(PedidoRepository repository, ClienteClient clienteClient, ProductoClient productoClient) {
+    public PedidoService(PedidoRepository repository,
+                         ClienteCircuitService clienteCircuitService,
+                         ProductoCircuitService productoCircuitService) {
         this.repository = repository;
-        this.clienteClient = clienteClient;
-        this.productoClient = productoClient;
+        this.clienteCircuitService = clienteCircuitService;
+        this.productoCircuitService = productoCircuitService;
     }
 
     /**
-     * Listado completo. Si un cliente o producto remoto falla, ese pedido
-     * se devuelve con el dato en null sin romper todo el listado.
+     * Lectura completa. Si un cliente o producto remoto falla, el Circuit
+     * Breaker devuelve un dato temporal y el listado sigue respondiendo.
      */
     @Transactional(readOnly = true)
     public List<PedidoResponseDTO> listar() {
-        List<PedidoResponseDTO> respuesta = new ArrayList<>();
-        for (Pedido pedido : repository.findAll()) {
-            respuesta.add(toResponseTolerante(pedido));
-        }
-        return respuesta;
+        return repository.findAll().stream()
+                .map(this::toResponseTolerante)
+                .toList();
     }
 
     /**
-     * Flujo principal de S12: pedido propio + cliente remoto + producto remoto.
+     * Lectura de un pedido: usa los metodos con fallback.
      */
     @Transactional(readOnly = true)
     public PedidoResponseDTO obtener(Long id) {
         Pedido pedido = repository.findById(id).orElseThrow(
                 () -> new ResourceNotFoundException("Pedido no encontrado con id: " + id));
-        return toResponse(pedido);
+        return toResponseTolerante(pedido);
     }
 
     /**
-     * Valida cliente y producto ANTES de guardar (corrección a la guía),
-     * para no dejar pedidos huérfanos si una referencia no existe.
+     * Escritura: valida cliente y producto ANTES de guardar (correccion a la
+     * guia) y SIN fallback. Un 404 sigue siendo 404 y una caida termina en 503,
+     * de modo que nunca se guarda un pedido con referencias sin validar.
      */
     @Transactional
     public PedidoResponseDTO guardar(PedidoDTO dto) {
-        ClienteDTO cliente = obtenerClienteRemoto(dto.getClienteId());
-        ProductoDTO producto = obtenerProductoRemoto(dto.getProductoId());
+        ClienteDTO cliente = validarClienteRemoto(dto.getClienteId());
+        ProductoDTO producto = validarProductoRemoto(dto.getProductoId());
 
         Pedido pedido = new Pedido();
         pedido.setClienteId(dto.getClienteId());
@@ -83,7 +81,7 @@ public class PedidoService {
     }
 
     /**
-     * Transiciones válidas: PENDIENTE -> ATENDIDO | ANULADO.
+     * Transiciones validas: PENDIENTE -> ATENDIDO | ANULADO.
      * ATENDIDO y ANULADO son terminales.
      */
     private PedidoResponseDTO cambiarEstado(Long id, String nuevoEstado) {
@@ -91,17 +89,26 @@ public class PedidoService {
                 () -> new ResourceNotFoundException("Pedido no encontrado con id: " + id));
 
         if (!Pedido.PENDIENTE.equals(pedido.getEstado())) {
-            throw new ConflictException("Transición no permitida: " + pedido.getEstado()
+            throw new ConflictException("Transicion no permitida: " + pedido.getEstado()
                     + " -> " + nuevoEstado + ". Solo un pedido PENDIENTE puede cambiar de estado");
         }
 
         pedido.setEstado(nuevoEstado);
+        // La escritura valida las referencias sin fallback: si falla, la
+        // transaccion se revierte y el cliente recibe 404/503.
         return toResponse(repository.save(pedido));
     }
 
     private PedidoResponseDTO toResponse(Pedido pedido) {
-        return toResponse(pedido, obtenerClienteRemoto(pedido.getClienteId()),
-                obtenerProductoRemoto(pedido.getProductoId()));
+        return toResponse(pedido,
+                validarClienteRemoto(pedido.getClienteId()),
+                validarProductoRemoto(pedido.getProductoId()));
+    }
+
+    private PedidoResponseDTO toResponseTolerante(Pedido pedido) {
+        return toResponse(pedido,
+                clienteCircuitService.obtenerCliente(pedido.getClienteId()),
+                productoCircuitService.obtenerProducto(pedido.getProductoId()));
     }
 
     private PedidoResponseDTO toResponse(Pedido pedido, ClienteDTO cliente, ProductoDTO producto) {
@@ -114,33 +121,17 @@ public class PedidoService {
         return dto;
     }
 
-    private PedidoResponseDTO toResponseTolerante(Pedido pedido) {
-        ClienteDTO cliente = null;
-        ProductoDTO producto = null;
+    private ClienteDTO validarClienteRemoto(Long id) {
         try {
-            cliente = obtenerClienteRemoto(pedido.getClienteId());
-        } catch (RuntimeException ignored) {
-            // se deja null para no romper el listado
-        }
-        try {
-            producto = obtenerProductoRemoto(pedido.getProductoId());
-        } catch (RuntimeException ignored) {
-            // se deja null para no romper el listado
-        }
-        return toResponse(pedido, cliente, producto);
-    }
-
-    private ClienteDTO obtenerClienteRemoto(Long id) {
-        try {
-            return clienteClient.obtenerCliente(id);
+            return clienteCircuitService.validarCliente(id);
         } catch (FeignException.NotFound ex) {
             throw new ResourceNotFoundException("Cliente no encontrado con id: " + id);
         }
     }
 
-    private ProductoDTO obtenerProductoRemoto(Long id) {
+    private ProductoDTO validarProductoRemoto(Long id) {
         try {
-            return productoClient.obtenerProducto(id);
+            return productoCircuitService.validarProducto(id);
         } catch (FeignException.NotFound ex) {
             throw new ResourceNotFoundException("Producto no encontrado con id: " + id);
         }

@@ -1,0 +1,2 @@
+﻿{"codigo":"503","mensaje":"Un servicio dependiente no est├í disponible o respondi├│ con error","timestamp":"2026-11-19T02:13:36.5684828"}
+HTTP=503

@@ -1,0 +1,5 @@
+﻿req 1 : HTTP 200 | categoria=Categoria Gateway Editada
+req 2 : HTTP 200 | categoria=Categoría temporal no disponible
+req 3 : HTTP 200 | categoria=Categoría temporal no disponible
+req 4 : HTTP 200 | categoria=Categoría temporal no disponible
+req 5 : HTTP 200 | categoria=Categoria Gateway Editada

@@ -1,6 +1,5 @@
 package com.tecsup.services;
 
-import com.tecsup.client.CategoriaClient;
 import com.tecsup.dto.CategoriaDTO;
 import com.tecsup.dto.ProductoDTO;
 import com.tecsup.exception.ResourceNotFoundException;
@@ -15,22 +14,23 @@ import java.util.List;
 public class ProductoService {
 
     private final ProductoRepository repo;
-    private final CategoriaClient categoriaClient;
+    private final CategoriaCircuitService categoriaCircuitService;
 
-    public ProductoService(ProductoRepository repo, CategoriaClient categoriaClient) {
+    public ProductoService(ProductoRepository repo, CategoriaCircuitService categoriaCircuitService) {
         this.repo = repo;
-        this.categoriaClient = categoriaClient;
+        this.categoriaCircuitService = categoriaCircuitService;
     }
 
     /**
-     * Completa la categoría de cada producto.
-     * Si una categoría falla (servicio caído o dato borrado) se deja en null
-     * y el listado sigue respondiendo.
+     * Lecturas (GLAB-S14): la categoria se obtiene con Circuit Breaker,
+     * Retry y Bulkhead a traves del bean separado. El fallback devuelve una
+     * categoria temporal en lugar de romper el listado.
      */
     @Transactional(readOnly = true)
     public List<Producto> listar() {
         List<Producto> productos = repo.findAll();
-        productos.forEach(this::completarCategoriaTolerante);
+        productos.forEach(producto -> producto.setCategoria(
+                categoriaCircuitService.obtenerCategoria(producto.getCategoriaId())));
         return productos;
     }
 
@@ -38,17 +38,18 @@ public class ProductoService {
     public Producto obtener(Long id) {
         Producto producto = repo.findById(id).orElseThrow(
                 () -> new ResourceNotFoundException("Producto no encontrado con id: " + id));
-        producto.setCategoria(categoriaClient.obtenerCategoria(producto.getCategoriaId()));
+        producto.setCategoria(categoriaCircuitService.obtenerCategoria(producto.getCategoriaId()));
         return producto;
     }
 
     /**
-     * IMPORTANTE (corrección a la guía): se valida la categoría ANTES de guardar.
-     * Así, si no existe, no queda un producto huérfano en la base de datos.
+     * IMPORTANTE (correccion a la guia): se valida la categoria ANTES de guardar.
+     * La escritura usa el metodo SIN fallback: si la categoria no existe se
+     * mantiene el 404 y si el servicio esta caido se devuelve 503 controlado.
      */
     @Transactional
     public Producto guardar(ProductoDTO dto) {
-        CategoriaDTO categoria = categoriaClient.obtenerCategoria(dto.getCategoriaId());
+        CategoriaDTO categoria = categoriaCircuitService.validarCategoria(dto.getCategoriaId());
         Producto producto = new Producto();
         aplicar(producto, dto);
         Producto guardado = repo.save(producto);
@@ -60,7 +61,7 @@ public class ProductoService {
     public Producto actualizar(Long id, ProductoDTO dto) {
         Producto existente = repo.findById(id).orElseThrow(
                 () -> new ResourceNotFoundException("Producto no encontrado con id: " + id));
-        CategoriaDTO categoria = categoriaClient.obtenerCategoria(dto.getCategoriaId());
+        CategoriaDTO categoria = categoriaCircuitService.validarCategoria(dto.getCategoriaId());
         aplicar(existente, dto);
         Producto guardado = repo.save(existente);
         guardado.setCategoria(categoria);
@@ -72,14 +73,6 @@ public class ProductoService {
         Producto producto = repo.findById(id).orElseThrow(
                 () -> new ResourceNotFoundException("Producto no encontrado con id: " + id));
         repo.delete(producto);
-    }
-
-    private void completarCategoriaTolerante(Producto producto) {
-        try {
-            producto.setCategoria(categoriaClient.obtenerCategoria(producto.getCategoriaId()));
-        } catch (RuntimeException ex) {
-            producto.setCategoria(null);
-        }
     }
 
     private void aplicar(Producto producto, ProductoDTO dto) {

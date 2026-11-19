@@ -1,0 +1,5 @@
+﻿req 1 : HTTP 200 | producto=Producto Gateway Editado
+req 2 : HTTP 200 | producto=Producto temporal no disponible
+req 3 : HTTP 200 | producto=Producto Gateway Editado
+req 4 : HTTP 200 | producto=Producto temporal no disponible
+req 5 : HTTP 200 | producto=Producto temporal no disponible
