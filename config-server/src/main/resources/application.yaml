@@ -1,3 +1,14 @@
+server:
+  port: 8888
+
 spring:
   application:
     name: config-server
+  cloud:
+    config:
+      server:
+        git:
+          # Repositorio local hermano (gh no está autenticado en esta máquina).
+          # Para usar GitHub: uri: https://github.com/<usuario>/config-repo
+          uri: file:///C:/Users/Usuario/Documents/config-repo
+          default-label: main
