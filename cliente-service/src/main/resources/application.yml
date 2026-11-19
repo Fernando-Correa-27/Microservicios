@@ -3,3 +3,20 @@ spring:
     name: cliente-service
   profiles:
     active: dev
+  config:
+    import: optional:configserver:http://localhost:8888
+
+# GLAB-S14: Eureka se queda en la configuracion local (no en config-repo).
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+    registry-fetch-interval-seconds: 5
+    disable-delta: true
+  instance:
+    hostname: localhost
+    prefer-ip-address: false
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 10

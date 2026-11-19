@@ -4,6 +4,7 @@ import com.tecsup.dto.ClienteDTO;
 import com.tecsup.model.Cliente;
 import com.tecsup.services.ClienteService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,8 +25,23 @@ public class ClienteController {
 
     private final ClienteService service;
 
+    @Value("${mensaje.texto:Configuración local (Config Server no disponible)}")
+    private String mensaje;
+
+    /** GLAB-S14: demora simulada solo para pruebas de Resiliencia (por defecto 0). */
+    @Value("${simulacion.demora-ms:0}")
+    private long demoraMs;
+
     public ClienteController(ClienteService service) {
         this.service = service;
+    }
+
+    /**
+     * GLAB-S14: demuestra que mensaje.texto viene de Config Server.
+     */
+    @GetMapping("/mensaje")
+    public ResponseEntity<Map<String, String>> mensaje() {
+        return ResponseEntity.ok(Map.of("mensaje", mensaje));
     }
 
     @GetMapping
@@ -35,6 +51,13 @@ public class ClienteController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Cliente> obtener(@PathVariable Long id) {
+        if (demoraMs > 0) {
+            try {
+                Thread.sleep(demoraMs);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
         return ResponseEntity.ok(service.obtener(id));
     }
 
