@@ -8,7 +8,9 @@ import com.tecsup.repository.ProductoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ProductoService {
@@ -25,12 +27,18 @@ public class ProductoService {
      * Lecturas (GLAB-S14): la categoria se obtiene con Circuit Breaker,
      * Retry y Bulkhead a traves del bean separado. El fallback devuelve una
      * categoria temporal en lugar de romper el listado.
+     *
+     * GLAB-S14 (mejora): antes se llamaba a categoria-service una vez por
+     * producto (N+1). Ahora se cachea por categoriaId dentro de la peticion,
+     * de modo que N productos de la misma categoria producen 1 sola llamada.
      */
     @Transactional(readOnly = true)
     public List<Producto> listar() {
         List<Producto> productos = repo.findAll();
+        Map<Long, CategoriaDTO> cache = new HashMap<>();
         productos.forEach(producto -> producto.setCategoria(
-                categoriaCircuitService.obtenerCategoria(producto.getCategoriaId())));
+                cache.computeIfAbsent(producto.getCategoriaId(),
+                        categoriaCircuitService::obtenerCategoria)));
         return productos;
     }
 

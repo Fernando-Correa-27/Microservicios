@@ -14,7 +14,8 @@ public class PacienteClient {
     private final RestClient restClient;
 
     public PacienteClient(@Value("${servicios.paciente.url}") String baseUrl) {
-        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        // GLAB-S14 (mejora): timeouts de conexion (2 s) y lectura (5 s).
+        this.restClient = RestClientFactory.create(baseUrl);
     }
 
     public void validarPaciente(Integer idPaciente) {

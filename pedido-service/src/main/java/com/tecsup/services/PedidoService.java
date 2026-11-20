@@ -12,7 +12,9 @@ import feign.FeignException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class PedidoService {
@@ -32,11 +34,21 @@ public class PedidoService {
     /**
      * Lectura completa. Si un cliente o producto remoto falla, el Circuit
      * Breaker devuelve un dato temporal y el listado sigue respondiendo.
+     *
+     * GLAB-S14 (mejora): antes se hacia una llamada por pedido a cliente y a
+     * producto (2N). Ahora se cachea por id dentro de la peticion, de modo que
+     * varios pedidos del mismo cliente/producto reutilizan la respuesta.
      */
     @Transactional(readOnly = true)
     public List<PedidoResponseDTO> listar() {
+        Map<Long, ClienteDTO> clientes = new HashMap<>();
+        Map<Long, ProductoDTO> productos = new HashMap<>();
         return repository.findAll().stream()
-                .map(this::toResponseTolerante)
+                .map(pedido -> toResponse(pedido,
+                        clientes.computeIfAbsent(pedido.getClienteId(),
+                                clienteCircuitService::obtenerCliente),
+                        productos.computeIfAbsent(pedido.getProductoId(),
+                                productoCircuitService::obtenerProducto)))
                 .toList();
     }
 
