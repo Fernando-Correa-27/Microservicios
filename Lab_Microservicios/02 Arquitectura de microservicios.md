@@ -1,6 +1,9 @@
 ---
 tags:
   - glab-s11
+  - glab-s12
+  - glab-s13
+  - glab-s14
   - arquitectura
   - microservicios
   - mermaid
@@ -269,3 +272,73 @@ flowchart LR
 > Los servicios siguen escuchando en 8081–8084. El gateway centraliza, no aísla. En producción se restringe por red.
 
 Enlaces: [[21 API Gateway]] · [[22 Rutas del gateway (predicados, lb y balanceo)]] · [[24 gateway-service]]
+
+## S14 · Arquitectura con Config Server y Resilience4j
+
+> [!info] Qué cambia
+> La configuración (puerto, datasource, mensajes y perfiles) deja de vivir en
+> cada proyecto y se centraliza en `config-repo`. Además, las llamadas internas
+> de producto y pedido quedan protegidas por Circuit Breaker, Retry y Bulkhead.
+
+```mermaid
+flowchart LR
+    subgraph Config["Configuración centralizada"]
+        REPO[("config-repo<br/>Git local/remoto")]
+        CFG["config-server<br/>:8888"]
+    end
+
+    subgraph Clientes["Consumidores"]
+        C["Frontend / Postman / curl"]
+    end
+
+    subgraph Entrada["Punto único de entrada"]
+        GW["gateway-service<br/>:8080"]
+    end
+
+    subgraph Descubrimiento["Service discovery"]
+        EU["eureka-server<br/>:8761"]
+    end
+
+    subgraph Catalogo["Catálogo y ventas"]
+        CLI["cliente-service<br/>:8081"]
+        CAT["categoria-service<br/>:8082"]
+        PRO["producto-service<br/>:8083<br/>Resilience4j"]
+        PED["pedido-service<br/>:8084<br/>Resilience4j"]
+    end
+
+    REPO -->|"file:/// o https"| CFG
+    CFG -.->|"spring.config.import"| CLI
+    CFG -.->|"spring.config.import"| CAT
+    CFG -.->|"spring.config.import"| PRO
+    CFG -.->|"spring.config.import"| PED
+
+    C -->|":8080"| GW
+    GW -->|"/api/clientes/**"| CLI
+    GW -->|"/api/categorias/**"| CAT
+    GW -->|"/api/productos/**"| PRO
+    GW -->|"/api/pedidos/**"| PED
+
+    GW -.->|"lb://"| EU
+    CLI -.->|"registra"| EU
+    CAT -.->|"registra"| EU
+    PRO -.->|"registra"| EU
+    PED -.->|"registra"| EU
+
+    PRO -->|"CB + Retry + Bulkhead<br/>Feign: categoria-service"| CAT
+    PED -->|"CB + Retry + Bulkhead<br/>Feign: cliente-service"| CLI
+    PED -->|"CB + Retry + Bulkhead<br/>Feign: producto-service"| PRO
+```
+
+> [!important] Reglas que no cambian
+> - La configuración de infraestructura (Eureka y Resilience4j) sigue en cada
+>   `application.yml` local; solo puerto, datasource y mensajes están en el repo.
+> - Las llamadas internas no pasan por el gateway.
+> - `config-server` se consulta **al arrancar** cada servicio.
+
+| Acceso | Antes (S13) | Ahora (S14) |
+|---|---|---|
+| Configuración | `application-dev.yml` local | `http://localhost:8888/{servicio}/{perfil}` |
+| Mensaje | Valor local | `GET /api/*/mensaje` desde `config-repo` |
+| Estado de patrones | — | `http://localhost:8083/actuator/circuitbreakers` |
+
+Enlaces: [[26 Config Server]] · [[27 Perfiles centralizados y recarga]] · [[28 Resilience4j - Circuit Breaker]] · [[30 Resilience4j - Bulkhead]]

@@ -1,0 +1,990 @@
+{
+  "info": {
+    "name": "GLAB-S14 — Config Server y Resiliencia",
+    "description": "Config Server (8888) + servicios como clientes de config + Resilience4j (Circuit Breaker, Retry y Bulkhead). Requiere config-server, eureka-server, categoria (8082), producto (8083), cliente (8081), pedido (8084) y, para las pruebas end-to-end, el gateway (8080). Los escenarios marcados como 'requiere detener' piden apagar un servicio a proposito. Las carpetas 06 y 07 consultan actuator directamente porque el gateway no expone esos endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "configUrl", "value": "http://localhost:8888" },
+    { "key": "eurekaUrl", "value": "http://localhost:8761" },
+    { "key": "productoUrl", "value": "http://localhost:8083" },
+    { "key": "pedidoUrl", "value": "http://localhost:8084" },
+    { "key": "categoriaId", "value": "1" },
+    { "key": "productoId", "value": "1" },
+    { "key": "clienteId", "value": "1" },
+    { "key": "pedidoId", "value": "1" },
+    { "key": "pedidoAnularId", "value": "2" }
+  ],
+  "item": [
+    {
+      "name": "00 — Config Server y mensajes",
+      "item": [
+        {
+          "name": "Config: producto-service default",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('name producto-service', () => pm.expect(body.name).to.eql('producto-service'));",
+                  "pm.test('trae mensaje.texto', () => pm.expect(body.propertySources[0].source).to.have.property('mensaje.texto'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{configUrl}}/producto-service/default",
+              "host": ["{{configUrl}}"],
+              "path": ["producto-service", "default"]
+            }
+          }
+        },
+        {
+          "name": "Config: categoria-service dev",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('incluye perfil dev', () => pm.expect(body.profiles).to.include('dev'));",
+                  "pm.test('trae datasource', () => pm.expect(body.propertySources[0].source).to.have.property('spring.datasource.url'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{configUrl}}/categoria-service/dev",
+              "host": ["{{configUrl}}"],
+              "path": ["categoria-service", "dev"]
+            }
+          }
+        },
+        {
+          "name": "Config: cliente-service prod",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('incluye perfil prod', () => pm.expect(pm.response.json().profiles).to.include('prod'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{configUrl}}/cliente-service/prod",
+              "host": ["{{configUrl}}"],
+              "path": ["cliente-service", "prod"]
+            }
+          }
+        },
+        {
+          "name": "Mensaje categoria (Config Server)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('mensaje no vacio', () => pm.expect(pm.response.json().mensaje.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/mensaje",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias", "mensaje"]
+            }
+          }
+        },
+        {
+          "name": "Mensaje producto (Config Server)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('mensaje no vacio', () => pm.expect(pm.response.json().mensaje.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/mensaje",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "mensaje"]
+            }
+          }
+        },
+        {
+          "name": "Mensaje cliente (Config Server)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/mensaje",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "mensaje"]
+            }
+          }
+        },
+        {
+          "name": "Mensaje pedido (Config Server)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos/mensaje",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "mensaje"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 — CRUD base por el gateway",
+      "item": [
+        {
+          "name": "GET lista de categorias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('responde un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categorias"]
+            }
+          }
+        },
+        {
+          "name": "GET lista de productos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const lista = pm.response.json();",
+                  "pm.test('incluye la categoria anidada (Feign)', () => pm.expect(lista[0]).to.have.property('categoria'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos"]
+            }
+          }
+        },
+        {
+          "name": "GET lista de clientes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('responde un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
+            }
+          }
+        },
+        {
+          "name": "GET lista de pedidos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('responde un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
+            }
+          }
+        },
+        {
+          "name": "POST crear cliente (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('devuelve id', () => pm.expect(body).to.have.property('id'));",
+                  "pm.collectionVariables.set('clienteId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana\",\n  \"apellidos\": \"Torres\",\n  \"direccion\": \"Av. Lima 123\",\n  \"telefono\": \"987654321\",\n  \"nroDni\": \"45678912\",\n  \"estado\": \"ACTIVO\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
+            }
+          }
+        },
+        {
+          "name": "POST crear pedido (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('estado PENDIENTE', () => pm.expect(body.estado).to.eql('PENDIENTE'));",
+                  "pm.collectionVariables.set('pedidoId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": {{clienteId}},\n  \"productoId\": {{productoId}},\n  \"cantidad\": 2\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
+            }
+          }
+        },
+        {
+          "name": "PUT atender pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('estado ATENDIDO', () => pm.expect(pm.response.json().estado).to.eql('ATENDIDO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos/{{pedidoId}}/atender",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "{{pedidoId}}", "atender"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Circuit Breaker",
+      "item": [
+        {
+          "name": "CB producto→categoria: respuesta normal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('categoria real', () => pm.expect(pm.response.json().categoria.nombre).to.not.include('temporal'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "1"]
+            }
+          }
+        },
+        {
+          "name": "CB producto→categoria: requiere detener categoria-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK con fallback', () => pm.response.to.have.status(200));",
+                  "pm.test('categoria temporal', () => pm.expect(pm.response.json().categoria.nombre).to.eql('Categoría temporal no disponible'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "1"]
+            }
+          }
+        },
+        {
+          "name": "CB pedido→cliente: requiere detener cliente-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK con fallback', () => pm.response.to.have.status(200));",
+                  "pm.test('cliente temporal', () => pm.expect(pm.response.json().cliente.nombre).to.eql('Cliente temporal no disponible'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "1"]
+            }
+          }
+        },
+        {
+          "name": "CB pedido→producto: requiere detener producto-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK con fallback', () => pm.response.to.have.status(200));",
+                  "pm.test('producto temporal', () => pm.expect(pm.response.json().producto.nombre).to.eql('Producto temporal no disponible'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "1"]
+            }
+          }
+        },
+        {
+          "name": "Actuator producto: circuitbreakers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const cb = pm.response.json().circuitBreakers.categoriaService;",
+                  "pm.test('expone estado', () => pm.expect(cb).to.have.property('state'));",
+                  "pm.test('expone failureRate', () => pm.expect(cb).to.have.property('failureRate'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{productoUrl}}/actuator/circuitbreakers",
+              "host": ["{{productoUrl}}"],
+              "path": ["actuator", "circuitbreakers"]
+            }
+          }
+        },
+        {
+          "name": "Actuator pedido: circuitbreakers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('clienteService', () => pm.expect(pm.response.json().circuitBreakers).to.have.property('clienteService'));",
+                  "pm.test('productoService', () => pm.expect(pm.response.json().circuitBreakers).to.have.property('productoService'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pedidoUrl}}/actuator/circuitbreakers",
+              "host": ["{{pedidoUrl}}"],
+              "path": ["actuator", "circuitbreakers"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Retry",
+      "item": [
+        {
+          "name": "Retry producto→categoria: requiere detener categoria-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con fallback', () => pm.response.to.have.status(200));",
+                  "pm.test('fallback', () => pm.expect(pm.response.json().categoria.nombre).to.eql('Categoría temporal no disponible'));",
+                  "pm.test('tardo mas de 4 s (3 intentos)', () => pm.expect(pm.response.responseTime).to.be.above(4000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "1"]
+            }
+          }
+        },
+        {
+          "name": "Retry pedido→cliente: requiere cliente con 5 s de demora",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con fallback', () => pm.response.to.have.status(200));",
+                  "pm.test('cliente temporal', () => pm.expect(pm.response.json().cliente.nombre).to.eql('Cliente temporal no disponible'));",
+                  "pm.test('tardo mas de 10 s', () => pm.expect(pm.response.responseTime).to.be.above(10000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "1"]
+            }
+          }
+        },
+        {
+          "name": "Actuator producto: retries",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('categoriaRetry', () => pm.expect(pm.response.json().retries).to.have.property('categoriaRetry'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{productoUrl}}/actuator/retries",
+              "host": ["{{productoUrl}}"],
+              "path": ["actuator", "retries"]
+            }
+          }
+        },
+        {
+          "name": "Actuator pedido: retryevents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pedidoUrl}}/actuator/retryevents",
+              "host": ["{{pedidoUrl}}"],
+              "path": ["actuator", "retryevents"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Bulkhead",
+      "item": [
+        {
+          "name": "Bulkhead producto: requiere categoria con 10 s de demora",
+          "description": "Ejecute este request varias veces en paralelo (Collection Runner con 5 iteraciones o pestanas simultaneas). Con maxConcurrentCalls=2, algunas respuestas traeran 'Categoría temporal no disponible'.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('responde categoria', () => pm.expect(pm.response.json()).to.have.property('categoria'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "1"]
+            }
+          }
+        },
+        {
+          "name": "Bulkhead pedido: requiere producto con 10 s de demora",
+          "description": "Ejecute este request varias veces en paralelo. Con maxConcurrentCalls=2, algunas respuestas traeran 'Producto temporal no disponible'.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('responde producto', () => pm.expect(pm.response.json()).to.have.property('producto'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos", "1"]
+            }
+          }
+        },
+        {
+          "name": "Actuator producto: bulkheads",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('categoriaBulkhead', () => pm.expect(pm.response.json().bulkheads).to.include('categoriaBulkhead'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{productoUrl}}/actuator/bulkheads",
+              "host": ["{{productoUrl}}"],
+              "path": ["actuator", "bulkheads"]
+            }
+          }
+        },
+        {
+          "name": "Actuator pedido: bulkheadevents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pedidoUrl}}/actuator/bulkheadevents",
+              "host": ["{{pedidoUrl}}"],
+              "path": ["actuator", "bulkheadevents"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Escrituras sin fallback",
+      "item": [
+        {
+          "name": "POST producto con categoria inexistente (404, no abre circuito)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('mensaje de recurso remoto', () => pm.expect(pm.response.text()).to.include('404'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Producto sin categoria\",\n  \"precio\": 10.5,\n  \"stock\": 1,\n  \"categoriaId\": 9999\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/productos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos"]
+            }
+          }
+        },
+        {
+          "name": "POST producto con categoria caida (503)",
+          "description": "Requiere detener categoria-service. La escritura no tiene fallback: devuelve 503 JSON.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('503 Service Unavailable', () => pm.response.to.have.status(503));",
+                  "pm.test('JSON controlado', () => pm.expect(pm.response.json()).to.have.property('codigo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Producto valido\",\n  \"precio\": 10.5,\n  \"stock\": 1,\n  \"categoriaId\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/productos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos"]
+            }
+          }
+        },
+        {
+          "name": "POST pedido con cliente inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('mensaje claro', () => pm.expect(pm.response.text()).to.include('Cliente no encontrado'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 9999,\n  \"productoId\": 1,\n  \"cantidad\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
+            }
+          }
+        },
+        {
+          "name": "POST pedido con producto inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('mensaje claro', () => pm.expect(pm.response.text()).to.include('Producto no encontrado'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"productoId\": 9999,\n  \"cantidad\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
+            }
+          }
+        },
+        {
+          "name": "POST pedido con cliente caido (503)",
+          "description": "Requiere detener cliente-service. La escritura no tiene fallback: devuelve 503 JSON.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('503 Service Unavailable', () => pm.response.to.have.status(503));",
+                  "pm.test('JSON controlado', () => pm.expect(pm.response.json()).to.have.property('codigo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"productoId\": 1,\n  \"cantidad\": 2\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "pedidos"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Actuator por servicio",
+      "item": [
+        {
+          "name": "Producto: health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{productoUrl}}/actuator/health",
+              "host": ["{{productoUrl}}"],
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "Producto: circuitbreakerevents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{productoUrl}}/actuator/circuitbreakerevents",
+              "host": ["{{productoUrl}}"],
+              "path": ["actuator", "circuitbreakerevents"]
+            }
+          }
+        },
+        {
+          "name": "Pedido: health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pedidoUrl}}/actuator/health",
+              "host": ["{{pedidoUrl}}"],
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "Pedido: circuitbreakerevents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pedidoUrl}}/actuator/circuitbreakerevents",
+              "host": ["{{pedidoUrl}}"],
+              "path": ["actuator", "circuitbreakerevents"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

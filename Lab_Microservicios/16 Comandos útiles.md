@@ -1,7 +1,7 @@
 ---
-tags: [lab, comandos, cheatsheet, glab-s11, powershell, mysql, maven, git]
+tags: [lab, comandos, cheatsheet, glab-s11, glab-s12, glab-s13, glab-s14, powershell, mysql, maven, git]
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-19
 ---
 
 # 16. Comandos útiles — GLAB-S11
@@ -424,3 +424,125 @@ curl.exe -s -X POST http://localhost:8080/api/categorias -H "Content-Type: appli
 ```
 
 Enlaces: [[24 gateway-service]] · [[12 Pruebas HTTP]]
+
+
+## Comandos GLAB-S14
+
+### Arranque (config-server → Eureka → servicios → gateway)
+
+```powershell
+# Compila con clean y levanta config-server (8888), Eureka, servicios y gateway
+powershell -ExecutionPolicy Bypass -File run\start-all.ps1
+
+# Detener todo (incluye 8888 y 9091)
+powershell -ExecutionPolicy Bypass -File run\stop-all.ps1
+```
+
+> [!warning] Orden obligatorio
+> `config-server` primero. Si se arranca un servicio sin Config Server y con `optional:` en la URI, arranca con valores locales y puede fallar después por falta de datasource.
+
+### Config Server
+
+```powershell
+# Estado de cada servicio y perfil
+curl.exe -s http://localhost:8888/categoria-service/default
+curl.exe -s http://localhost:8888/producto-service/default
+curl.exe -s http://localhost:8888/cliente-service/default
+curl.exe -s http://localhost:8888/pedido-service/default
+
+# Perfiles
+curl.exe -s http://localhost:8888/producto-service/dev
+curl.exe -s http://localhost:8888/producto-service/prod
+
+# Qué configuración recibió un servicio
+curl.exe -s http://localhost:8083/api/productos/mensaje
+```
+
+### `config-repo` local
+
+```powershell
+cd C:\Users\Usuario\Documents\config-repo
+git status
+git log --oneline
+git add .
+git commit -m "config: ..."
+```
+
+> [!tip] Cambio de mensaje y recarga
+> Edita `mensaje.texto` en el YAML del servicio, haz commit y reinicia el servicio. No hay recarga en caliente sin actuator `refresh`.
+
+### Actuator de resiliencia (perfil dev)
+
+```powershell
+# Circuit Breaker
+curl.exe -s http://localhost:8083/actuator/circuitbreakers
+curl.exe -s http://localhost:8083/actuator/circuitbreakerevents
+curl.exe -s http://localhost:8084/actuator/circuitbreakers
+
+# Retry
+curl.exe -s http://localhost:8083/actuator/retries
+curl.exe -s http://localhost:8083/actuator/retryevents
+
+# Bulkhead
+curl.exe -s http://localhost:8083/actuator/bulkheads
+curl.exe -s http://localhost:8083/actuator/bulkheadevents
+
+# Salud
+curl.exe -s http://localhost:8083/actuator/health
+```
+
+### Provocar demoras (solo por línea de comandos)
+
+```powershell
+# Categoría lenta para Bulkhead (10 s)
+java -jar categoria-service\target\categoria-service-0.0.1-SNAPSHOT.jar --simulacion.demora-ms=10000
+
+# Cliente lento para Retry (5 s)
+java -jar cliente-service\target\cliente-service-0.0.1-SNAPSHOT.jar --simulacion.demora-ms=5000
+
+# Producto con timeout de lectura mayor que la demora del Bulkhead
+java -jar producto-service\target\producto-service-0.0.1-SNAPSHOT.jar `
+  --spring.cloud.openfeign.client.config.categoria-service.read-timeout=15000
+```
+
+> [!important] `simulacion.demora-ms` vale 0 por defecto
+> No hay `Thread.sleep` fijo en el código: la demora existe solo cuando se pasa el argumento.
+
+### Pruebas reproducibles
+
+```powershell
+# Config Server y perfiles
+powershell -ExecutionPolicy Bypass -File scripts\s14-config-check.ps1
+
+# Circuit Breaker producto → categoría (detiene y reinicia categoría)
+powershell -ExecutionPolicy Bypass -File scripts\s14-cb-demo.ps1
+
+# Retry con timeouts
+powershell -ExecutionPolicy Bypass -File scripts\s14-retry-demo.ps1
+
+# Bulkhead con 5 solicitudes concurrentes
+powershell -ExecutionPolicy Bypass -File scripts\s14-bulkhead-demo.ps1
+```
+
+### JSON por archivo (evita problemas de quoting)
+
+```powershell
+[System.IO.File]::WriteAllText("$env:TEMP\producto.json",
+  '{"nombre":"Mouse","precio":50,"stock":10,"categoriaId":1}',
+  ([System.Text.UTF8Encoding]::new($false)))
+curl.exe -s -X POST http://localhost:8083/api/productos `
+  -H "Content-Type: application/json; charset=utf-8" --data-binary "@$env:TEMP\producto.json"
+```
+
+### Resiliencia por el gateway
+
+```powershell
+# Fallback de lectura a través del gateway
+curl.exe -s -w "`nHTTP %{http_code} en %{time_total}s`n" http://localhost:8080/api/productos/1
+
+# Escritura con dependencia caída → 503 JSON
+curl.exe -s -X POST http://localhost:8080/api/productos `
+  -H "Content-Type: application/json; charset=utf-8" --data-binary "@$env:TEMP\producto.json"
+```
+
+Enlaces: [[26 Config Server]] · [[28 Resilience4j - Circuit Breaker]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]]

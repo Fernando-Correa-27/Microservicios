@@ -19,7 +19,11 @@ $mvn = if (Test-Path $portableMaven) { $portableMaven } else { "mvn" }
 $env:JAVA_HOME = $javaHome
 $env:PATH = "$javaHome\bin;$env:PATH"
 
-# GLAB-S12: Eureka SIEMPRE primero (service discovery).
+# GLAB-S14: Config Server SIEMPRE primero. Los servicios importan su
+# configuracion con spring.config.import; si tarda, el cliente reintenta.
+$config = @{ name = "config-server"; port = 8888 }
+
+# GLAB-S12: Eureka despues de Config Server (service discovery).
 $eureka = @{ name = "eureka-server"; port = 8761 }
 
 # Servicios del laboratorio base (S11/S12). Todos son clientes de Eureka.
@@ -50,7 +54,9 @@ function Build-Service($name) {
     $project = Join-Path $root $name
     Write-Host "Compilando $name..." -ForegroundColor Cyan
     Push-Location $project
-    & $mvn -q -DskipTests package
+    # GLAB-S14: clean evita que queden application-dev.yml/-prod.yml viejos
+    # en target\classes despues de mover esa configuracion a config-repo.
+    & $mvn -q -DskipTests clean package
     $code = $LASTEXITCODE
     Pop-Location
     if ($code -ne 0) { throw "Fallo la compilacion de $name" }
@@ -86,6 +92,14 @@ function Wait-Port($name, $port, $seconds = 120) {
     }
     return $false
 }
+
+# 0) Config Server (GLAB-S14), antes de cualquier cliente.
+if (-not $SkipBuild) { Build-Service $config.name }
+Start-Service $config.name $config.port
+if (-not (Wait-Port $config.name $config.port 120)) {
+    throw "config-server no respondio en el puerto 8888. Revise run\logs\config-server.err.log"
+}
+Write-Host "  OK  config-server -> http://localhost:8888" -ForegroundColor Green
 
 # 1) Eureka
 if (-not $SkipBuild) { Build-Service $eureka.name }

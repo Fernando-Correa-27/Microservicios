@@ -3,17 +3,18 @@ tags:
   - glab-s11
   - glab-s12
   - glab-s13
+  - glab-s14
   - microservicios
   - moc
 fecha: 2026-11-05
-actualizado: 2026-11-11
+actualizado: 2026-11-19
 estado: completado
 ---
 
-# 00 · Índice (MOC) — GLAB-S11 + S12 + S13 Microservicios
+# 00 · Índice (MOC) — GLAB-S11 + S12 + S13 + S14 Microservicios
 
 > [!abstract] Propósito del vault
-> Este vault es el **segundo cerebro** de los laboratorios **GLAB-S11 "Creación de Microservicios"**, **GLAB-S12 "Comunicación entre Servicios"** y **GLAB-S13 "Service Discovery y Gateway"** (Tecsup). Reúne entorno, arquitectura, código, decisiones, pruebas reales y conclusiones para poder estudiar o replicar los tres laboratorios sin volver a la guía.
+> Este vault es el **segundo cerebro** de los laboratorios **GLAB-S11 "Creación de Microservicios"**, **GLAB-S12 "Comunicación entre Servicios"**, **GLAB-S13 "Service Discovery y Gateway"** y **GLAB-S14 "Config Server y Resiliencia"** (Tecsup). Reúne entorno, arquitectura, código, decisiones, pruebas reales y conclusiones para poder estudiar o replicar los cuatro laboratorios sin volver a la guía.
 
 ## Mapa de notas
 
@@ -44,6 +45,12 @@ estado: completado
 | 23 | [[23 Discovery locator vs rutas explícitas]] | Rutas automáticas vs declaradas, riesgos en producción |
 | 24 | [[24 gateway-service]] | Puerto 8080, pom, YAML, endpoints, pruebas |
 | 25 | [[25 Spring Cloud Gateway 5 (cambios y versiones)]] | Starter, prefijo nuevo, actuator y decisión de versiones |
+| 26 | [[26 Config Server]] | Puerto 8888, `@EnableConfigServer`, `config-repo` y backend Git |
+| 27 | [[27 Perfiles centralizados y recarga]] | `spring.config.import`, `optional:`, precedencia y recarga |
+| 28 | [[28 Resilience4j - Circuit Breaker]] | Estados, configuración, fallback y `ignoreExceptions` |
+| 29 | [[29 Resilience4j - Retry]] | `maxAttempts`, `waitDuration`, timeouts y orden de aspectos |
+| 30 | [[30 Resilience4j - Bulkhead]] | Concurrencia, rechazos y comparación con Retry |
+| 31 | [[31 S14 - Evidencias]] | JSON, logs, tablas y comandos reproducibles |
 
 ## Estado de avance
 
@@ -64,11 +71,22 @@ estado: completado
 | S13 | CRUD + 400/404/503 + UTF-8 por el gateway | ✅ 42/42 pruebas |
 | S13 | Colección Postman con `baseUrl = :8080` (Newman 34 requests) | ✅ 63/63 aserciones |
 | S13 | Actuator `/actuator/gateway/routes` | ✅ 15 rutas listadas (7 explícitas + 8 del locator) |
-| Bitácora | Este vault | ✅ Actualizado a S13 |
+| S14 · Parte 1 | `config-server` en 8888 + `config-repo` con 12 YAML | ✅ Completado y probado |
+| S14 · Parte 2 | 4 servicios como clientes de Config Server + `/mensaje` | ✅ Cumple en default/dev/prod |
+| S14 · Parte 3 | Circuit Breaker producto→categoría | ✅ OPEN → HALF_OPEN → CLOSED |
+| S14 · Parte 3 | Circuit Breaker pedido→cliente/producto | ✅ Fallback y recuperación |
+| S14 · Parte 3 | Retry producto→categoría y pedido→cliente | ✅ 3 intentos verificados |
+| S14 · Parte 3 | Bulkhead producto→categoría y pedido→producto | ✅ 2 reales + 3 fallback |
+| S14 | Escrituras sin fallback (404 real, 503 JSON) | ✅ Probado |
+| S14 | Resiliencia a través del gateway 8080 | ✅ Fallback y 503 intactos |
+| S14 | Mejoras: scripts, timeouts RestClient, N+1 | ✅ Aplicadas y probadas |
+| S14 | Colección Postman | ✅ `GLAB-S14-Microservicios` (37 requests) |
+| Bitácora | Este vault | ✅ Actualizado a S14 |
 
 ## Puertos de un vistazo
 
 ```text
+8888 config-server        (configuracion centralizada, sin BD)  <-- S14
 8761 eureka-server       (service discovery, sin BD)
 8080 gateway-service     (API Gateway, sin BD)  <-- S13
 
@@ -81,9 +99,9 @@ estado: completado
 8087 cita-service        bd_cita_dev
 ```
 
-> [!tip] Arranque rápido (S13: Eureka → servicios → gateway)
+> [!tip] Arranque rápido (S14: Config Server → Eureka → servicios → gateway)
 > `powershell -ExecutionPolicy Bypass -File run\start-all.ps1`
-> Detener: `run\stop-all.ps1`. El script levanta Eureka en 8761, espera, luego los servicios en orden y **al final el gateway** en 8080. Con `-CoreOnly` omite la clínica; con `-NoGateway` no levanta el gateway. Más detalle en [[16 Comandos útiles]].
+> Detener: `run\stop-all.ps1`. El script levanta **config-server en 8888**, espera, sigue con Eureka en 8761, luego los servicios en orden y **al final el gateway** en 8080. Con `-CoreOnly` omite la clínica; con `-NoGateway` no levanta el gateway. Más detalle en [[16 Comandos útiles]].
 
 ## Cómo estudiar este vault
 
@@ -93,14 +111,18 @@ estado: completado
 4. Aprende la comunicación declarativa en [[19 OpenFeign]] y el flujo en [[20 Comunicación entre servicios (flujo GET pedido)]].
 5. Entiende el punto único de entrada en [[21 API Gateway]] y las rutas en [[22 Rutas del gateway (predicados, lb y balanceo)]].
 6. Revisa [[25 Spring Cloud Gateway 5 (cambios y versiones)]] antes de copiar configuración de la guía.
-7. Sigue [[10 Bitácora por pasos]] para reproducir el laboratorio.
-8. Usa [[12 Pruebas HTTP]] para comprobar que tu implementación responde igual.
-9. Repasa [[11 Errores y soluciones]] antes de exponer el laboratorio.
-10. Cierra con [[15 Conclusiones]].
+7. Para S14 empieza por [[26 Config Server]] y [[27 Perfiles centralizados y recarga]].
+8. Aprende los patrones en [[28 Resilience4j - Circuit Breaker]], [[29 Resilience4j - Retry]] y [[30 Resilience4j - Bulkhead]].
+9. Reproduce las pruebas con [[31 S14 - Evidencias]].
+10. Sigue [[10 Bitácora por pasos]] para reproducir el laboratorio.
+11. Usa [[12 Pruebas HTTP]] para comprobar que tu implementación responde igual.
+12. Repasa [[11 Errores y soluciones]] antes de exponer el laboratorio.
+13. Cierra con [[15 Conclusiones]].
 
 > [!info] Convenciones
 > - `dev` = perfil por defecto, BD `*_dev`.
 > - `prod` = perfil de ejemplo, host `servidor` inexistente (fallo esperado).
-> - Todas las pruebas se hicieron contra servicios reales con `curl.exe`, `run\smoke-test.ps1` y `run\gateway-test.ps1`; no se usó la GUI de Postman.
+> - Todas las pruebas se hicieron contra servicios reales con `curl.exe`, `run\smoke-test.ps1`, `run\gateway-test.ps1` y `scripts\s14-*.ps1`; no se usó la GUI de Postman.
 > - S12 mantiene **Spring Boot 4.1.2 + Java 25 + Spring Cloud 2025.1.4** en los 8 proyectos.
 > - S13 agrega `gateway-service` con las **mismas versiones** (Gateway 5.0.4): 9 proyectos en total.
+> - S14 agrega `config-server` (también Boot 4.1.2 / Java 25 / Spring Cloud 2025.1.4) y Resilience4j 2.4.0: 10 proyectos en total.

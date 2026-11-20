@@ -1,7 +1,7 @@
 ---
-tags: [lab, pruebas, http, glab-s11]
+tags: [lab, pruebas, http, glab-s11, glab-s13, glab-s14]
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-19
 ---
 
 # 12. Pruebas HTTP — GLAB-S11
@@ -333,3 +333,87 @@ powershell -ExecutionPolicy Bypass -File run\newman-s13.ps1
 ```
 
 Enlaces: [[24 gateway-service]] · [[11 Errores y soluciones]] · [[22 Rutas del gateway (predicados, lb y balanceo)]]
+
+
+## Pruebas GLAB-S14 — Config Server y resiliencia
+
+> [!info] Entorno
+> config-server 8888 · Eureka 8761 · cliente 8081 · categoria 8082 · producto 8083 · pedido 8084 · gateway 8080 · MySQL 8.4 en 3306. Perfil `dev` con datasource del `config-repo`.
+
+### Config Server (Parte 1 y 2)
+
+| # | Petición | Esperado | Obtenido | ✓ |
+|---|---|---|---|---|
+| 1 | `GET /categoria-service/default` | 200 con `server.port: 8082` | 200 | ✓ |
+| 2 | `GET /producto-service/default` | 200 con `server.port: 8083` | 200 | ✓ |
+| 3 | `GET /cliente-service/default` | 200 con `server.port: 8081` | 200 | ✓ |
+| 4 | `GET /pedido-service/default` | 200 con `server.port: 8084` | 200 | ✓ |
+| 5 | `GET /categoria-service/dev` | 200 con `empresa.ambiente: dev` | 200 | ✓ |
+| 6 | `GET /producto-service/dev` | 200, puerto 8083 y `bd_producto_dev` | 200 | ✓ |
+| 7 | `GET /producto-service/prod` | 200, puerto 9093 y `servidor/bd_producto_prod` | 200 | ✓ |
+| 8 | `GET /api/categorias/mensaje` | `mensaje.texto` del repo | 200 con el texto del repo | ✓ |
+| 9 | Cambiar `mensaje.texto` en el repo y reiniciar | texto nuevo | texto nuevo | ✓ |
+| 10 | Config Server detenido + `optional:` | arranca con valor local | arranca (`Could not locate PropertySource`) | ✓ |
+
+Evidencia: `Lab_Microservicios/assets/s14/config-*.json`.
+
+### Circuit Breaker
+
+| Escenario | Antes | Falla | Después | Recuperación |
+|---|---|---|---|---|
+| producto → categoría | `CLOSED`, categoría real | fallback 200 en 4.4 s, `OPEN` (`failedCalls=3`, 60%) | segunda llamada 0.11 s (fallback inmediato) | `HALF_OPEN` a los 10 s y `CLOSED` tras ~10 éxitos |
+| pedido → cliente | `CLOSED`, pedido con cliente real | fallback 200 | `OPEN` | `CLOSED` |
+| pedido → producto | `CLOSED`, pedido con producto real | fallback 200 | `OPEN` | `CLOSED` |
+
+### Retry
+
+| Escenario | Intentos observados | Tiempo total | Resultado |
+|---|---|---|---|
+| producto → categoría (servicio caído) | **3** `Llamando a categoria-service...` | 4.19 s | fallback |
+| pedido → cliente (demora 5 s, `read-timeout` 3 s) | **3** | 13.25 s | fallback |
+
+### Bulkhead
+
+| Escenario | Concurrencia | Admitidas | Rechazadas | Tiempo |
+|---|---|---|---|---|
+| producto → categoría (demora 10 s, `read-timeout` 15 s) | 5 | 2 reales | 3 fallback | 10.18 s |
+| pedido → producto (demora 10 s, `read-timeout` 15 s) | 5 | 2 reales | 3 fallback | 11.24 s |
+
+Eventos: 2 `CALL_PERMITTED`, 3 `CALL_REJECTED`, 2 `CALL_FINISHED`.
+
+### Lecturas vs escrituras
+
+| Caso | Status | Circuito | ✓ |
+|---|---|---|---|
+| `POST /api/productos` con `categoriaId=9999` | 404 | sin cambios (ignorado) | ✓ |
+| `POST /api/productos` con categoría caída | 503 JSON | cuenta como fallo | ✓ |
+| `POST /api/pedidos` con cliente/producto 9999 | 404 | sin cambios | ✓ |
+| `POST /api/pedidos` con cliente caído | 503 JSON | cuenta como fallo | ✓ |
+
+### Resiliencia a través del gateway (8080)
+
+| Petición | Status | Tiempo |
+|---|---|---|
+| `GET /api/productos/1` con categoría caída | 200 (fallback intacto) | 4.17 s |
+| `POST /api/productos` con circuito abierto | 503 JSON intacto | inmediato |
+
+### Reproducible
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\s14-config-check.ps1
+powershell -ExecutionPolicy Bypass -File scripts\s14-cb-demo.ps1
+powershell -ExecutionPolicy Bypass -File scripts\s14-retry-demo.ps1
+powershell -ExecutionPolicy Bypass -File scripts\s14-bulkhead-demo.ps1
+```
+
+Evidencia completa: [[31 S14 - Evidencias]].
+
+### Regresión S11–S13 con la configuración centralizada
+
+| Script | Resultado | Nota |
+|---|---|---|
+| `run\smoke-test.ps1` | **47/47** | Ahora siembra cliente/paciente/especialidad/médico y captura IDs reales |
+| `run\gateway-test.ps1` | **42/42** | Incluye 503 por producto caído (89 s) y recuperación (28 s) |
+| `scripts\s14-config-check.ps1` | **12/12** | 4 servicios × default/dev/prod |
+
+Enlaces: [[26 Config Server]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]]

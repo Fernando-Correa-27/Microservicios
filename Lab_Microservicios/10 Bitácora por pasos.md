@@ -1,6 +1,7 @@
 ---
 tags:
   - glab-s11
+  - glab-s14
   - bitacora
   - pasos
 fecha: 2026-11-01
@@ -609,3 +610,98 @@ powershell -ExecutionPolicy Bypass -File run\gateway-test.ps1
 - Este vault: notas 21–25 nuevas y actualización de MOC, arquitectura, servicios, errores, pruebas, guía, conclusiones y comandos.
 
 Enlaces: [[24 gateway-service]] · [[25 Spring Cloud Gateway 5 (cambios y versiones)]] · [[12 Pruebas HTTP]]
+
+## Bitácora GLAB-S14 (2026-11-19)
+
+> [!abstract] Resumen
+> S14 se construyó sobre el tag `s13-final`. Se agregó `config-server` (8888) con un `config-repo` Git, se movieron puerto/datasource/mensajes fuera de los servicios, y se aplicó Resilience4j (Circuit Breaker, Retry y Bulkhead) en producto y pedido. Todo se probó contra servicios reales, también a través del gateway.
+
+### Paso 0 · Congelar S13
+
+```powershell
+git add -A
+git commit -m "chore(s13): estado final GLAB-S13 + guia S14 y esqueleto config-server"
+git tag -a s13-final -m "Estado final GLAB-S13 antes de GLAB-S14"
+```
+
+Resultado: commit `e10a992` y tag `s13-final`.
+
+### Paso 1 · `config-server` alineado a Boot 4 / Java 25
+
+- El esqueleto de Initializr tenía Java 17, paquete `com.tecsup.config_server` y `name`/`description` vacíos.
+- Se migró a Java 25, paquete `com.tecsup`, `@EnableConfigServer` y `spring-cloud-config-server`.
+- `application.yaml`: puerto 8888, `uri: file:///C:/Users/Usuario/Documents/config-repo`, `default-label: main`.
+- `gh auth status` sin autenticación → no se creó el remoto de GitHub; se usó el repo local hermano. Queda como pendiente del usuario.
+- Verificación: `/categoria-service/default` y `/producto-service/default` → 200.
+
+### Paso 2 · Servicios como clientes de Config Server
+
+- Se agregó `spring-cloud-starter-config` a los 4 servicios.
+- `application.yml` local: `spring.application.name`, `profiles.active: dev`, `spring.config.import: optional:configserver:http://localhost:8888`, y Eureka.
+- Se crearon 12 archivos en `config-repo` (base, `-dev`, `-prod`) y se eliminaron los `application-dev.yml` / `application-prod.yml` locales **después** de migrar `empresa.ambiente`, puertos y datasource.
+- Se agregó `GET /api/*/mensaje` para demostrar el origen de `mensaje.texto`.
+- Pruebas: los 4 servicios respondieron el mensaje del repo en default y dev; los 3 perfiles se consultaron por HTTP.
+
+### Paso 3 · Demostración de recarga y `optional:`
+
+- Cambiar `mensaje.texto` en `config-repo`, hacer commit y reiniciar categoria → nuevo mensaje.
+- Detener `config-server` y arrancar categoria en 8089 con datasource por CLI → arranca y devuelve el valor local por defecto; el log muestra `Could not locate PropertySource (... optional = true)`.
+- Se restauró el mensaje original en el repo.
+
+### Paso 4 · Dependencias de Resilience4j
+
+- `io.github.resilience4j:resilience4j-spring-boot4:2.4.0` (no `spring-boot3`).
+- `spring-boot-starter-aspectj` (en Boot 4 reemplaza a `spring-boot-starter-aop`).
+- `spring-boot-starter-actuator` con los endpoints expuestos.
+
+### Paso 5 · Beans separados
+
+- `CategoriaCircuitService` en producto; `ClienteCircuitService` y `ProductoCircuitService` en pedido.
+- Lecturas con fallback; escrituras (`validar...`) sin fallback.
+- Fallback declarado solo en `@Retry` (anotación más externa). Orden real: Retry → CircuitBreaker → Bulkhead.
+
+### Paso 6 · Circuit Breaker
+
+- Categoría detenida → fallback en 4.4 s, circuito `OPEN` (`failedCalls=3`, 60%), segunda llamada en 0.11 s.
+- Tras `waitDurationInOpenState` pasó a `HALF_OPEN` y volvió a `CLOSED` tras ~10 llamadas exitosas.
+- Repetido con cliente y producto desde pedido.
+
+### Paso 7 · Retry
+
+- Categoría caída: **3** líneas `Llamando a categoria-service...` cada ~2 s, total 4.19 s.
+- Cliente con demora 5 s y timeout 3 s: 3 intentos, total 13.25 s.
+- Se corrigió el `retry:` de la guía: debe ir dentro de `resilience4j:`.
+
+### Paso 8 · Bulkhead
+
+- Categoría con `--simulacion.demora-ms=10000` y producto con `read-timeout=15000`.
+- 5 solicitudes concurrentes → 2 reales + 3 fallback; 10.18 s; 2 `CALL_PERMITTED`, 3 `CALL_REJECTED`, 2 `CALL_FINISHED`.
+- Pedido → producto: 2 reales + 3 fallback, 11.24 s.
+
+### Paso 9 · Escrituras sin fallback
+
+- `POST /api/productos` con `categoriaId=9999` → 404; el estado del circuito no cambia.
+- Categoría caída → 503 JSON.
+- Pedido con cliente/producto 9999 → 404; cliente caído → 503.
+
+### Paso 10 · Gateway y Postman
+
+- `GET :8080/api/productos/1` con categoría caída → fallback 200 en 4.17 s.
+- `POST :8080/api/productos` con circuito abierto → 503 JSON intacto.
+- Nueva colección `GLAB-S14-Microservicios` (7 carpetas, 37 requests).
+
+### Paso 11 · Mejoras
+
+- `run\start-all.ps1` arranca `config-server` y compila con `clean package`.
+- `scripts\s14-*.ps1`: config check, CB, Retry y Bulkhead reproducibles.
+- Timeouts en el `RestClient` de citas (2 s conexión / 5 s lectura).
+- N+1 reducido en `listar()` de producto y pedido con caché por id.
+
+### Paso 12 · Regresión S11–S13
+
+- `run\smoke-test.ps1`: se volvió **idempotente**. Antes dependía de datos creados a mano (cliente 6, producto 9, especialidad 1, médico 45678) y de IDs fijos; tras recrear la base fallaban 5 pruebas. Ahora siembra por HTTP lo que falta y captura los IDs reales.
+- `run\gateway-test.ps1`: el payload de pedido se arma con el primer cliente y producto existentes, el producto UTF-8 usa el id de la categoría recién creada y el reinicio de producto usa el JDK portable de `run\tools\jdk25`.
+- Resultado: `smoke-test.ps1` **47/47** y `gateway-test.ps1` **42/42**, incluido el 503 por `producto-service` caído (89 s) y la recuperación (28 s).
+- `scripts\s14-config-check.ps1`: 12/12 combinaciones servicio/perfil en OK.
+
+Enlaces: [[26 Config Server]] · [[27 Perfiles centralizados y recarga]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]]

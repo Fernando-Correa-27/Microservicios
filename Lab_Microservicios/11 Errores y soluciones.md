@@ -401,3 +401,74 @@ Heredado de S12: Windows bloquea el jar y Maven falla al renombrarlo en `repacka
 > Los errores de S13 fueron de **configuración y versiones**, no de lógica. Un prefijo equivocado o un starter renombrado no producen un error claro: producen 404 o un fallo de arranque que hay que diagnosticar leyendo el jar y los metadatos.
 
 Enlaces: [[25 Spring Cloud Gateway 5 (cambios y versiones)]] · [[10 Bitácora por pasos]]
+
+## Errores de GLAB-S14
+
+### 13 · `2s` en timeouts de Feign
+
+```text
+NumberFormatException: For input string: "2s"
+```
+
+Los timeouts de `spring.cloud.openfeign.client.config.<cliente>` se bindean como
+**milisegundos**. Fix: `connect-timeout: 2000`, `read-timeout: 3000`.
+
+### 14 · Recursos viejos en `target\classes`
+
+Tras mover `application-dev.yml` / `application-prod.yml` al `config-repo`,
+Maven dejó copias viejas en `target\classes` y el servicio siguió arrancando en
+el puerto/BD antiguos. Fix: `mvn clean package` (y `start-all.ps1` ahora compila
+con `clean`).
+
+### 15 · `retry:` en la raíz del YAML
+
+La guía lo pone a nivel raíz y no se aplica. Debe estar dentro de `resilience4j:`.
+Verificado contando 3 líneas `Llamando a categoria-service...`.
+
+### 16 · Fallback duplicado apaga el Retry
+
+Si cada anotación tiene su propio `fallbackMethod`, el fallback interno convierte
+el error en una respuesta normal y el `@Retry` exterior nunca ve la excepción.
+Fix: fallback solo en la anotación más externa.
+
+### 17 · Circuito que no cierra tras una sola llamada
+
+`HALF_OPEN` no vuelve a `CLOSED` con una llamada; el valor por defecto de
+`permittedNumberOfCallsInHalfOpenState` es 10. Se necesitaron ~10 llamadas
+exitosas.
+
+### 18 · El 404 contaminaba el circuito
+
+Sin `ignoreExceptions`, un `FeignException.NotFound` contaba como fallo y podía
+abrir el circuito por una referencia inexistente. Fix: ignorar
+`FeignException$NotFound`, `BulkheadFullException` y `CallNotPermittedException`.
+
+### 19 · El Bulkhead necesitaba un `read-timeout` mayor que la demora
+
+Con `read-timeout: 3000` y demora de 10 s, las llamadas admitidas también
+expiraban y no se veía el efecto del Bulkhead. Fix: reiniciar producto con
+`--spring.cloud.openfeign.client.config.categoria-service.read-timeout=15000`.
+
+### 20 · `gh` sin autenticación
+
+`gh auth status` no tenía sesión, así que no se pudo crear el repositorio remoto
+`config-repo`. Se usó un repositorio local con `file:///`. Pendiente del usuario:
+crear el remoto, hacer push y cambiar la URI.
+
+### 21 · Regresión con IDs fijos y datos sembrados a mano
+
+`run\smoke-test.ps1` y `run\gateway-test.ps1` usaban `clienteId: 6`,
+`productoId: 9`, `categoriaId: 9`, `especialidad 1` y un médico con CMP `45678`
+que existían solo en la base de una sesión anterior. Al recrear la base, 5 y 15
+pruebas fallaron por 404, no por el código de S14. Fix: los scripts ahora
+siembran por HTTP lo que falta (idempotente) y capturan los IDs de las
+respuestas. Además `gateway-test.ps1` resuelve `java.exe` desde
+`run\tools\jdk25` en lugar de una ruta fija de `Program Files`.
+
+> [!tip] Lección
+> Los errores de S14 fueron de **ubicación de configuración** y de **orden entre
+> patrones**. Un YAML válido puede estar en el nivel equivocado y no producir
+> ningún error: simplemente no hace nada. Los logs y actuator fueron la única
+> forma de comprobarlo.
+
+Enlaces: [[26 Config Server]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]]

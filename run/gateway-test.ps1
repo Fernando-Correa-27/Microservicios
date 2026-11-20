@@ -11,7 +11,12 @@ $base       = 'http://localhost:8080'
 $payloadDir = Join-Path $PSScriptRoot 'payloads'
 $logDir     = Join-Path $PSScriptRoot 'logs'
 $tmpBody    = Join-Path $env:TEMP 'gw-body.txt'
-$java       = 'C:\Program Files\Microsoft\jdk-25.0.5.21-hotspot\bin\java.exe'
+$portableJavaHome = Join-Path $root 'run\tools\jdk25\jdk-25.0.5.1+2'
+$java       = if (Test-Path (Join-Path $portableJavaHome 'bin\java.exe')) {
+    Join-Path $portableJavaHome 'bin\java.exe'
+} else {
+    'C:\Program Files\Microsoft\jdk-25.0.5.21-hotspot\bin\java.exe'
+}
 $results    = New-Object System.Collections.ArrayList
 
 function Req {
@@ -120,13 +125,28 @@ Check "DELETE /api/clientes/$cliId" 200 (Req -Method DELETE -Path "/api/clientes
 
 # ---------------------------------------------------------- 5. CRUD pedido
 Write-Host "`n5) Pedidos (POST + anular/atender)" -ForegroundColor Yellow
-$r = Req -Method POST -Path '/api/pedidos' -BodyFile (Join-Path $payloadDir 'pedido-valid.json')
+# IDs dinamicos: el cliente del paso 4 se elimino y los IDs fijos (6/9) ya no
+# existen tras recrear la base. Se toma el primero disponible de cada lista.
+$pedFile = Join-Path $env:TEMP 'gw-pedido.json'
+try {
+    $cliList  = Invoke-RestMethod -Uri "$base/api/clientes" -Method GET -TimeoutSec 30
+    $prodList = Invoke-RestMethod -Uri "$base/api/productos" -Method GET -TimeoutSec 30
+    $pedCli = @($cliList)[0].id
+    $pedProd = @($prodList)[0].id
+} catch {
+    $pedCli = 1
+    $pedProd = 1
+}
+[System.IO.File]::WriteAllText($pedFile,
+    ('{"clienteId":' + $pedCli + ',"productoId":' + $pedProd + ',"cantidad":2}'),
+    ([System.Text.UTF8Encoding]::new($false)))
+$r = Req -Method POST -Path '/api/pedidos' -BodyFile $pedFile
 Check 'POST /api/pedidos' 201 $r
 $pedId = ($r.Body | ConvertFrom-Json).id
 Check "PUT /api/pedidos/$pedId/anular" 200 (Req -Method PUT -Path "/api/pedidos/$pedId/anular") 'ANULADO'
 Check "PUT /api/pedidos/$pedId/anular (repetido)" 409 (Req -Method PUT -Path "/api/pedidos/$pedId/anular")
 
-$r2 = Req -Method POST -Path '/api/pedidos' -BodyFile (Join-Path $payloadDir 'pedido-valid.json')
+$r2 = Req -Method POST -Path '/api/pedidos' -BodyFile $pedFile
 $pedId2 = ($r2.Body | ConvertFrom-Json).id
 Check "PUT /api/pedidos/$pedId2/atender" 200 (Req -Method PUT -Path "/api/pedidos/$pedId2/atender") 'ATENDIDO'
 
@@ -151,14 +171,19 @@ $r = Req -Method POST -Path '/api/categorias' -BodyFile (Join-Path $payloadDir '
 Check 'POST /api/categorias (Tecnologia con tilde)' 201 $r $acento
 $catUtf8 = ($r.Body | ConvertFrom-Json).id
 Check "GET /api/categorias/$catUtf8 (tilde)" 200 (Req GET "/api/categorias/$catUtf8") $acento
-Check "DELETE /api/categorias/$catUtf8" 200 (Req -Method DELETE -Path "/api/categorias/$catUtf8")
 
 $camara = 'C' + [char]0xE1 + 'mara Web ' + [char]0xD1 + 'and' + [char]0xFA
-$r = Req -Method POST -Path '/api/productos' -BodyFile (Join-Path $payloadDir 'producto-utf8.json')
+# La categoria del payload se reemplaza por la recien creada: no se fija el 9.
+$prodUtf8File = Join-Path $env:TEMP 'gw-producto-utf8.json'
+$prodUtf8Json = [System.IO.File]::ReadAllText((Join-Path $payloadDir 'producto-utf8.json'), [System.Text.Encoding]::UTF8)
+$prodUtf8Json = $prodUtf8Json -replace '"categoriaId"\s*:\s*\d+', ('"categoriaId":' + $catUtf8)
+[System.IO.File]::WriteAllText($prodUtf8File, $prodUtf8Json, ([System.Text.UTF8Encoding]::new($false)))
+$r = Req -Method POST -Path '/api/productos' -BodyFile $prodUtf8File
 Check 'POST /api/productos (Camara con enie y tilde)' 201 $r $camara
 $prodUtf8 = ($r.Body | ConvertFrom-Json).id
 Check "GET /api/productos/$prodUtf8 (tildes)" 200 (Req GET "/api/productos/$prodUtf8") $camara
 Check "DELETE /api/productos/$prodUtf8" 200 (Req -Method DELETE -Path "/api/productos/$prodUtf8")
+Check "DELETE /api/categorias/$catUtf8" 200 (Req -Method DELETE -Path "/api/categorias/$catUtf8")
 
 # ------------------------------------------------- 9. discovery locator
 Write-Host "`n9) Discovery locator (ruta automatica por servicio)" -ForegroundColor Yellow

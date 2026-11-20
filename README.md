@@ -1,6 +1,8 @@
-# GLAB-S11 · Creación de Microservicios (Tecsup)
+# Microservicios Tecsup · GLAB-S11 a S14
 
 Laboratorio individual de **Desarrollo de Aplicaciones Web Avanzado**. Implementa 7 microservicios Spring Boot independientes, cada uno con su propia base de datos MySQL, arquitectura por capas, DTO + Bean Validation, manejo global de excepciones y comunicación HTTP entre servicios.
+
+Sobre esa base, **GLAB-S14** añade configuración centralizada (Config Server + `config-repo`) y resiliencia (Resilience4j: Circuit Breaker, Retry y Bulkhead).
 
 ## Requisitos del entorno
 
@@ -18,10 +20,10 @@ Laboratorio individual de **Desarrollo de Aplicaciones Web Avanzado**. Implement
 
 | Servicio | Puerto dev | Puerto prod | BD dev | BD prod (ejemplo) |
 |---|---:|---:|---|---|
-| cliente-service | 8081 | 9093 | bd_cliente_dev | bd_cliente |
-| categoria-service | 8082 | 9092 | bd_categoria_dev | bd_categoria |
-| producto-service | 8083 | 9094 | bd_producto_dev | bd_producto |
-| pedido-service | 8084 | 9095 | bd_pedido_dev | bd_pedido |
+| cliente-service | 8081 | 9091 | bd_cliente_dev | bd_cliente_prod |
+| categoria-service | 8082 | 9092 | bd_categoria_dev | bd_categoria_prod |
+| producto-service | 8083 | 9093 | bd_producto_dev | bd_producto_prod |
+| pedido-service | 8084 | 9094 | bd_pedido_dev | bd_pedido_prod |
 
 ### Parte 3 — Clínica Salud Integral
 
@@ -62,6 +64,116 @@ Perfil de producción (ejemplo, falla porque `servidor` no existe — es lo espe
 ```powershell
 java -jar categoria-service\target\categoria-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 ```
+
+## GLAB-S14 — Config Server y resiliencia
+
+### Orden de arranque
+
+```text
+config-server (8888) → eureka-server (8761) → servicios (8081-8084) → gateway (8080)
+```
+
+Los servicios usan `spring.config.import: optional:configserver:http://localhost:8888` y
+obtienen de `config-repo` el puerto, el datasource y `mensaje.texto`. Eureka y
+Resilience4j se quedan en el `application.yml` local de cada servicio.
+
+### `config-repo`
+
+El repositorio de configuración es **local y hermano** del proyecto:
+
+```text
+C:\Users\Usuario\Documents\config-repo
+```
+
+`config-server` lo consume con `file:///C:/Users/Usuario/Documents/config-repo` y
+`default-label: main`. Contiene 12 archivos (base, `-dev` y `-prod` para
+categoria, producto, cliente y pedido). No se versionan secretos: el usuario y
+la contraseña de MySQL salen de `${DB_USERNAME:root}` y `${DB_PASSWORD:}`.
+
+> Pendiente solo para el usuario: crear el repositorio remoto en GitHub.
+> `gh auth status` no tiene autenticación en esta máquina, por eso se usó el
+> repositorio local. Para migrarlo: crear `config-repo` en GitHub, hacer push y
+> cambiar la URI en `config-server/src/main/resources/application.yaml`.
+
+### Endpoints nuevos
+
+- `GET /api/{categorias|productos|clientes|pedidos}/mensaje`: devuelve el
+  `mensaje.texto` recibido del Config Server.
+- Actuator en producto (8083) y pedido (8084):
+  `health`, `circuitbreakers`, `circuitbreakerevents`, `retries`,
+  `retryevents`, `bulkheads`, `bulkheadevents`.
+
+### Resilience4j
+
+Dependencias: `io.github.resilience4j:resilience4j-spring-boot4:2.4.0`,
+`spring-boot-starter-aspectj` y `spring-boot-starter-actuator`.
+
+| Patrón | Instancias | Configuración |
+|---|---|---|
+| Circuit Breaker | `categoriaService`, `clienteService`, `productoService` | `slidingWindowSize 5`, `minimumNumberOfCalls 3`, `failureRateThreshold 50`, `waitDurationInOpenState 10s` |
+| Retry | `categoriaRetry`, `clienteRetry`, `productoRetry` | `maxAttempts 3`, `waitDuration 2s` |
+| Bulkhead | `categoriaBulkhead`, `clienteBulkhead`, `productoBulkhead` | `maxConcurrentCalls 2`, `maxWaitDuration 1s` |
+
+Decisiones:
+
+- Los patrones viven en beans separados (`CategoriaCircuitService`,
+  `ClienteCircuitService`, `ProductoCircuitService`) porque una llamada dentro
+  de la misma clase no pasa por el proxy AOP.
+- El fallback se declara **solo** en la anotación más externa (`@Retry`). Orden
+  real: `Retry → CircuitBreaker → Bulkhead → método`.
+- `ignoreExceptions`: `FeignException$NotFound`, `BulkheadFullException` y
+  `CallNotPermittedException`. Un 404 de negocio no abre el circuito y un
+  rechazo de un patrón no contamina a otro.
+- **Lecturas** (`obtener...`) tienen fallback con dato temporal.
+- **Escrituras** (`validarCategoria/validarCliente/validarProducto`) no tienen
+  fallback: un 404 sigue siendo 404 y una caída termina en **503 JSON**, para no
+  guardar referencias inválidas.
+- Timeouts Feign por cliente (en milisegundos): producto→categoría
+  `2000/3000`; pedido→cliente `2000/3000`; pedido→producto `2000/15000`.
+  El Retry necesita `read-timeout` menor que la demora simulada; el Bulkhead
+  necesita `read-timeout` mayor que la demora para que las llamadas admitidas
+  terminen.
+- Demora configurable solo para pruebas: `--simulacion.demora-ms=N` (por
+  defecto `0`).
+
+### Scripts reproducibles
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\s14-config-check.ps1
+powershell -ExecutionPolicy Bypass -File scripts\s14-cb-demo.ps1
+powershell -ExecutionPolicy Bypass -File scripts\s14-retry-demo.ps1
+powershell -ExecutionPolicy Bypass -File scripts\s14-bulkhead-demo.ps1
+```
+
+Cada script levanta o detiene lo necesario, ejecuta el escenario y guarda
+evidencias en `Lab_Microservicios/assets/s14/`.
+
+También se mantienen las regresiones de S11–S13. Ahora son idempotentes: si
+faltan datos base (cliente, producto, paciente, especialidad o médico) los
+siembran por HTTP y capturan los IDs reales en lugar de usar IDs fijos.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File run\smoke-test.ps1     # 47/47
+powershell -ExecutionPolicy Bypass -File run\gateway-test.ps1   # 42/42
+```
+
+### Mejoras aplicadas
+
+1. `run\start-all.ps1` arranca `config-server` primero y compila con
+   `clean package` para no dejar `application-dev.yml`/`-prod.yml` viejos en
+   `target\classes`.
+2. Timeouts explícitos en el `RestClient` de `cita-service`
+   (`RestClientFactory`: conexión 2 s, lectura 5 s).
+3. Reducción de N+1 en `ProductoService.listar()` y `PedidoService.listar()`:
+   se cachean por id las llamadas remotas dentro de una misma petición.
+
+### Pendientes para producción
+
+- Repositorio `config-repo` remoto en GitHub y credenciales fuera del código.
+- Config Server con autenticación y cifrado (`{cipher}`) para secretos.
+- Actuator restringido (no exponer `health` con detalles en producción).
+- Observabilidad real (Micrometer + Prometheus/Grafana) en lugar de logs.
+- Pruebas automatizadas de integración para los escenarios de resiliencia.
 
 ## Endpoints principales
 
@@ -115,9 +227,12 @@ CANCELADA  → (terminal)
 
 - `postman/GLAB-S11-Microservicios.postman_collection.json`
 - `postman/GLAB-S11-Clinica.postman_collection.json`
+- `postman/GLAB-S12-Microservicios.postman_collection.json`
+- `postman/GLAB-S13-Microservicios.postman_collection.json`
+- `postman/GLAB-S14-Microservicios.postman_collection.json` (Config Server, `/mensaje`, resiliencia y escrituras sin fallback)
 - `postman/bodies/` contiene los JSON de ejemplo usados en las pruebas con `curl`.
 
-Importar en Postman: **Import → File** y seleccionar el archivo. Las variables `categoriaUrl`, `productoUrl`, etc. ya están definidas.
+Importar en Postman: **Import → File** y seleccionar el archivo. Las variables `baseUrl`, `configUrl`, `productoUrl`, etc. ya están definidas.
 
 ## Decisiones y cambios respecto a la guía
 
@@ -165,6 +280,24 @@ Las pruebas se ejecutaron contra los servicios reales con `curl.exe` y cuerpos J
 | Cancelar cita terminal | PUT /api/citas/1/cancelar | 409 | 409 |
 | Paciente caído | POST /api/citas | 503 | 503 |
 
+### Pruebas GLAB-S14
+
+| Escenario | Cómo se probó | Resultado |
+|---|---|---|
+| Config centralizada | `GET :8888/{servicio}/{default,dev,prod}` | 200 en los 12 casos |
+| Mensaje desde Config Server | `GET /api/*/mensaje` | Texto de `config-repo` |
+| Recarga de configuración | cambiar `mensaje.texto`, reiniciar | Nuevo texto servido |
+| `optional:` sin Config Server | arrancar categoria sin 8888 | Arranca y usa valor local |
+| Circuit Breaker producto→categoría | detener categoria | Fallback 200, circuito OPEN, recuperación a CLOSED |
+| Retry producto→categoría | detener categoria | 3 intentos cada 2 s, fallback |
+| Bulkhead producto→categoría | 5 concurrentes, demora 10 s | 2 reales + 3 fallback |
+| Circuit Breaker pedido→cliente/producto | detener cada dependencia | Fallbacks y recuperación |
+| Retry pedido→cliente | demora 5 s, timeout 3 s | 3 intentos, 13.25 s, fallback |
+| Bulkhead pedido→producto | 5 concurrentes, demora 10 s | 2 reales + 3 fallback |
+| Escritura 404 | categoria/cliente/producto 9999 | 404 sin abrir circuito |
+| Escritura con dependencia caída | POST válido | 503 JSON controlado |
+| Resiliencia vía gateway | `GET :8080/api/productos/1` con categoria caída | Fallback 200; POST → 503 |
+
 ## Bitácora
 
-Vault de Obsidian: `C:\Users\lenovo\Downloads\microservicios\Lab_Microservicios` (abrir como vault). Empieza por `00 Índice (MOC).md`.
+Vault de Obsidian: `C:\Users\Usuario\Documents\Microservicios\Lab_Microservicios` (abrir como vault). Empieza por `00 Índice (MOC).md`. Las evidencias de S14 están en `Lab_Microservicios/assets/s14/` y la nota de evidencias es `S14 - Evidencias.md`.

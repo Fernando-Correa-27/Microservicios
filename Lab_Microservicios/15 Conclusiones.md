@@ -1,7 +1,7 @@
 ---
-tags: [lab, conclusiones, glab-s11, retrospectiva]
+tags: [lab, conclusiones, glab-s11, glab-s14, retrospectiva]
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-19
 ---
 
 # 15. Conclusiones — GLAB-S11
@@ -179,3 +179,21 @@ Enlaces: [[17 Decisión de versiones Boot 4 + Spring Cloud 2025.1.x]] · [[20 Co
 > “Centralizar la entrada no centraliza la lógica: el gateway decide **a quién** llamar, pero cada servicio sigue siendo dueño de **qué** responder. La calidad del sistema sigue dependiendo de los contratos y de las pruebas reales.”
 
 Enlaces: [[21 API Gateway]] · [[22 Rutas del gateway (predicados, lb y balanceo)]] · [[24 gateway-service]]
+
+
+## Conclusiones GLAB-S14
+
+1. **Centralizar la configuración cambia el contrato de arranque, no solo el lugar del YAML.** Con `spring.config.import`, `server.port` y el datasource dejan de existir en el proyecto y pasan a depender de un servicio externo. La consecuencia práctica es que el orden de arranque (config-server → Eureka → servicios → gateway) se vuelve parte de la arquitectura: si el Config Server no está, con `optional:` el servicio arranca "a medias" y el fallo aparece más tarde y más lejos de su causa.
+
+2. **La resiliencia solo es observable si los timeouts la acompañan.** Retry no reacciona a la lentitud, y un `read-timeout` mayor que la demora hace que el Bulkhead nunca rechace. Los números no fueron decorativos: 3 s de lectura para provocar los 3 intentos del cliente, 15 s para que las 2 llamadas admitidas del Bulkhead terminaran y las 3 restantes fueran rechazadas. Sin esa relación entre demora, timeout y umbral, los patrones parecen "no funcionar".
+
+3. **El orden de los aspectos decide el comportamiento.** Resilience4j aplica Retry(CircuitBreaker(Bulkhead(...))). Si el fallback está en la anotación interna, convierte la excepción en respuesta normal y el Retry exterior nunca la ve: se pierden los reintentos en silencio. Dejar el `fallbackMethod` solo en la anotación más externa fue lo que hizo aparecer las 3 líneas `Llamando a categoria-service...` por solicitud, y también explica que una sola petición con `maxAttempts=3` y `minimumNumberOfCalls=3` pueda abrir el circuito.
+
+4. **Lecturas y escrituras no pueden compartir la misma política de fallback.** Un fallback con "Categoría temporal no disponible" sirve para listar, pero en una escritura guardaría una referencia sin validar. Separar los métodos (`obtener...` con fallback / `validar...` sin fallback), responder 503 JSON y usar `ignoreExceptions` para `FeignException.NotFound` evita dos errores opuestos: datos huérfanos y circuitos abiertos por un 404 de negocio.
+
+5. **Un bean separado no es un detalle de estilo: es un requisito del proxy AOP.** Las anotaciones de Resilience4j solo actúan cuando la llamada atraviesa el proxy de Spring; dentro de la misma clase se ignoran sin aviso. Mover las llamadas a `CategoriaCircuitService`, `ClienteCircuitService` y `ProductoCircuitService` fue lo que activó los patrones, y los endpoints de actuator (`circuitbreakers`, `retryevents`, `bulkheads`) fueron la única prueba objetiva de que CLOSED → OPEN → HALF_OPEN → CLOSED realmente ocurría.
+
+> [!quote] Cierre
+> "La configuración centralizada y la resiliencia se parecen en algo: ambas fallan en silencio cuando están mal puestas. Un YAML en el nivel equivocado o un fallback en la anotación interna no producen errores; simplemente no hacen nada. La diferencia entre 'funciona' y 'creo que funciona' fueron los logs y los endpoints de actuator."
+
+Enlaces: [[26 Config Server]] · [[27 Perfiles centralizados y recarga]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]]
