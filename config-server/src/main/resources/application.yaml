@@ -10,5 +10,6 @@ spring:
         git:
           # Repositorio local hermano (gh no está autenticado en esta máquina).
           # Para usar GitHub: uri: https://github.com/<usuario>/config-repo
-          uri: file:///C:/Users/Usuario/Documents/config-repo
+          # uri: file:///C:/Users/Usuario/Documents/config-repo
+          uri: https://github.com/Fernando-Correa-27/config-repo.git
           default-label: main
