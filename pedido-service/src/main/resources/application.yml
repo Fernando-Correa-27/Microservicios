@@ -87,10 +87,16 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,circuitbreakers,circuitbreakerevents,retries,retryevents,bulkheads,bulkheadevents
+        # GLAB-S15: en desarrollo se exponen todos los endpoints.
+        # En produccion debe reducirse a health, info y prometheus.
+        include: "*"
   endpoint:
     health:
       show-details: always
   health:
     circuitbreakers:
       enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true

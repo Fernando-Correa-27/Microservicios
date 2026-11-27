@@ -1,7 +1,10 @@
 param(
     [switch]$SkipBuild,
     [switch]$CoreOnly,
-    [switch]$NoGateway
+    [switch]$NoGateway,
+    # GLAB-S15: permite usar el MySQL portable en otro puerto cuando el 3306
+    # esta ocupado por otro servidor. Ej.: -DbPort 3307
+    [int]$DbPort = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -62,18 +65,27 @@ function Build-Service($name) {
     if ($code -ne 0) { throw "Fallo la compilacion de $name" }
 }
 
-function Start-Service($name, $port) {
+function Start-Service($name, $port, [string[]]$extraArgs = @()) {
     $project = Join-Path $root $name
     $jar = Join-Path $project "target\$name-0.0.1-SNAPSHOT.jar"
     if (-not (Test-Path $jar)) { throw "No existe el jar: $jar. Ejecute sin -SkipBuild." }
 
     $out = Join-Path $logDir "$name.out.log"
     $err = Join-Path $logDir "$name.err.log"
+    $arguments = @("-jar", "`"$jar`"") + $extraArgs
     Start-Process -FilePath "$javaHome\bin\java.exe" `
-        -ArgumentList "-jar", "`"$jar`"" `
+        -ArgumentList $arguments `
         -RedirectStandardOutput $out -RedirectStandardError $err `
         -WindowStyle Hidden
     Write-Host "Iniciado $name en segundo plano (puerto $port)" -ForegroundColor Green
+}
+
+function Get-DbArgs($name) {
+    # GLAB-S15: solo los servicios con base de datos reciben la sobreescritura.
+    if ($DbPort -le 0) { return @() }
+    $db = ($name -replace '-service$', '')
+    $url = "jdbc:mysql://localhost:$DbPort/bd_${db}_dev?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima&characterEncoding=UTF-8"
+    return @("--spring.datasource.url=$url")
 }
 
 function Wait-Port($name, $port, $seconds = 120) {
@@ -112,7 +124,7 @@ Write-Host "  OK  eureka-server -> http://localhost:8761" -ForegroundColor Green
 # 2) Servicios, en orden y esperando el puerto de cada uno.
 foreach ($s in $services) {
     if (-not $SkipBuild) { Build-Service $s.name }
-    Start-Service $s.name $s.port
+    Start-Service $s.name $s.port (Get-DbArgs $s.name)
     if (Wait-Port $s.name $s.port 180) {
         Write-Host "  OK  $($s.name) -> http://localhost:$($s.port)" -ForegroundColor Green
     } else {

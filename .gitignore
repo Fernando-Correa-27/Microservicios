@@ -31,3 +31,7 @@ application-local.yaml
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# GLAB-S15: dependencias de Playwright para capturas
+node_modules/
+

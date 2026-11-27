@@ -76,7 +76,14 @@ management:
   endpoint:
     gateway:
       access: READ_ONLY
+    health:
+      show-details: always
   endpoints:
     web:
       exposure:
-        include: gateway,health,info
+        # GLAB-S15: desarrollo. En produccion solo health, info y prometheus.
+        include: "*"
+  prometheus:
+    metrics:
+      export:
+        enabled: true

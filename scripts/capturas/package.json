@@ -1,0 +1,13 @@
+{
+  "name": "s15-capturas",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Capturas Playwright del GLAB-S15 (no forma parte del build de los servicios)",
+  "scripts": {
+    "capturas": "node s15-captures.mjs --phase=all"
+  },
+  "dependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}
