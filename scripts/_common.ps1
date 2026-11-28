@@ -31,6 +31,17 @@ function Get-ServicePort {
     }
 }
 
+# GLAB-S15: si LAB_DB_PORT esta definido (p. ej. 3307 porque el servicio MySQL84
+# ocupa 3306), los reinicios de los scripts usan ese puerto. Sin la variable,
+# todo sigue apuntando a la configuracion de S11-S14 (3306).
+function Get-DbOverrideArgs {
+    param([string]$Name)
+    if (-not $env:LAB_DB_PORT) { return @() }
+    $db = $Name -replace '-service$', ''
+    $url = "jdbc:mysql://localhost:$($env:LAB_DB_PORT)/bd_${db}_dev?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima&characterEncoding=UTF-8"
+    return @("--spring.datasource.url=$url")
+}
+
 function Wait-Port {
     param([int]$Port, [int]$Seconds = 120)
     for ($i = 0; $i -lt ($Seconds * 2); $i++) {
@@ -60,7 +71,7 @@ function Start-LabService {
         throw "No existe $jar. Ejecute 'mvn -f $Name\pom.xml clean package -DskipTests'."
     }
     Start-Process -FilePath "$script:JavaHome\bin\java.exe" `
-        -ArgumentList (@("-jar", "`"$jar`"") + $ExtraArgs) `
+        -ArgumentList (@("-jar", "`"$jar`"") + (Get-DbOverrideArgs $Name) + $ExtraArgs) `
         -RedirectStandardOutput (Join-Path $script:LogDir "$Name.out.log") `
         -RedirectStandardError  (Join-Path $script:LogDir "$Name.err.log") `
         -WindowStyle Hidden

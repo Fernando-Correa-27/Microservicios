@@ -35,3 +35,5 @@ Desktop.ini
 # GLAB-S15: dependencias de Playwright para capturas
 node_modules/
 
+# Guias oficiales del curso (no se versionan)
+*.docx

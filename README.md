@@ -1,8 +1,8 @@
-# Microservicios Tecsup · GLAB-S11 a S14
+# Microservicios Tecsup · GLAB-S11 a S15
 
 Laboratorio individual de **Desarrollo de Aplicaciones Web Avanzado**. Implementa 7 microservicios Spring Boot independientes, cada uno con su propia base de datos MySQL, arquitectura por capas, DTO + Bean Validation, manejo global de excepciones y comunicación HTTP entre servicios.
 
-Sobre esa base, **GLAB-S14** añade configuración centralizada (Config Server + `config-repo`) y resiliencia (Resilience4j: Circuit Breaker, Retry y Bulkhead).
+Sobre esa base, **GLAB-S14** añade configuración centralizada (Config Server + `config-repo`) y resiliencia (Resilience4j: Circuit Breaker, Retry y Bulkhead). **GLAB-S15** añade observabilidad con Actuator + Micrometer, Prometheus y Grafana.
 
 ## Requisitos del entorno
 
@@ -12,6 +12,8 @@ Sobre esa base, **GLAB-S14** añade configuración centralizada (Config Server +
 | Maven | 3.9.16 | `mvn -version` |
 | MySQL | 8.4.9 en `localhost:3306`, `root` sin contraseña | `mysql -u root -e "SELECT VERSION();"` |
 | Spring Boot | 4.1.2 (guía: 4.1.0; se conserva el patch más reciente) | `pom.xml` |
+| Prometheus | 3.16.0 en `C:\Prometheus` (S15) | `prometheus.exe --version` |
+| Grafana OSS | 13.3.2 en `C:\Grafana` (S15) | `grafana.exe --version` |
 | SO | Windows 11 | — |
 
 ## Servicios, puertos y bases de datos
@@ -298,6 +300,154 @@ Las pruebas se ejecutaron contra los servicios reales con `curl.exe` y cuerpos J
 | Escritura con dependencia caída | POST válido | 503 JSON controlado |
 | Resiliencia vía gateway | `GET :8080/api/productos/1` con categoria caída | Fallback 200; POST → 503 |
 
+## GLAB-S15 — Observabilidad (Actuator + Prometheus + Grafana)
+
+### Componentes y puertos
+
+| Componente | Puerto | Ruta / imagen | Función |
+|---|---:|---|---|
+| Actuator (5 servicios) | 8080–8084 | `/actuator` | Health, métricas, circuit breakers |
+| Micrometer Prometheus | 8080–8084 | `/actuator/prometheus` | Expone métricas en formato Prometheus |
+| Prometheus | 9090 | `C:\Prometheus` | Scrape cada 5 s + TSDB + PromQL |
+| Grafana | 3000 | `C:\Grafana` | Data source + dashboard |
+
+### Configuración aplicada
+
+En `producto`, `cliente`, `categoria` y `pedido` (y también `gateway`):
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+<dependency>
+    <groupId>io.micrometer</groupId>
+    <artifactId>micrometer-registry-prometheus</artifactId>
+</dependency>
+```
+
+```yaml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"          # SOLO desarrollo
+  endpoint:
+    health:
+      show-details: always    # SOLO desarrollo
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+```
+
+> [!WARNING]
+> `include: "*"` y `show-details: always` exponen `/env`, `/configprops`,
+> `/heapdump` y detalles de BD. En producción: `health,info,prometheus`,
+> `show-details: when-authorized` y Actuator aislado en la red de monitoreo.
+
+### Orden de arranque completo
+
+```text
+config-server (8888) → eureka-server (8761) → categoria (8082) → producto (8083)
+→ cliente (8081) → pedido (8084) → [clínica 8085-8087] → gateway (8080)
+→ Prometheus (9090) → Grafana (3000)
+```
+
+```powershell
+# 1) Servicios (añade -DbPort 3307 si el servicio MySQL84 ocupa 3306)
+powershell -ExecutionPolicy Bypass -File run\start-all.ps1
+
+# 2) Prometheus + Grafana
+powershell -ExecutionPolicy Bypass -File scripts\s15-start-observability.ps1
+
+# 3) Data source Prometheus + dashboard "Microservicios Tecsup"
+powershell -ExecutionPolicy Bypass -File scripts\s15-provision-grafana.ps1
+
+# 4) Carga real por el gateway
+powershell -ExecutionPolicy Bypass -File scripts\s15-load.ps1 -Seconds 120
+
+# 5) Falla y recuperación de categoria-service (captura evidencias)
+powershell -ExecutionPolicy Bypass -File scripts\s15-failure-demo.ps1 -DbPort 3307
+```
+
+### Scripts de S15
+
+| Script | Qué hace |
+|---|---|
+| `scripts/s15-start-observability.ps1` | Copia `prometheus.yml`, arranca Prometheus y Grafana con logs en `run\logs` |
+| `scripts/s15-stop-observability.ps1` | Detiene los procesos de 9090 y 3000 |
+| `scripts/s15-provision-grafana.ps1` | Crea/actualiza data source y dashboard por API |
+| `scripts/s15-load.ps1` | Genera tráfico por el gateway durante N segundos |
+| `scripts/s15-failure-demo.ps1` | Detiene categoría, espera `up=0`, captura, reinicia y verifica recuperación |
+| `scripts/capturas/s15-captures.mjs` | Capturas Playwright (`--phase=all\|base\|prometheus\|grafana\|failure\|recovery`) |
+
+Para regenerar capturas: `cd scripts\capturas; npm install; node s15-captures.mjs --phase=all`.
+
+### `prometheus.yml`
+
+Copia versionada en `observabilidad/prometheus/prometheus.yml`; se copia a
+`C:\Prometheus\prometheus.yml`. Define `scrape_interval: 5s`,
+`metrics_path: /actuator/prometheus` y 6 jobs: `gateway-service` (8080),
+`cliente-service` (8081), `categoria-service` (8082), `producto-service` (8083),
+`pedido-service` (8084) y `prometheus` (9090).
+
+### Dashboard
+
+`observabilidad/grafana/dashboard-microservicios.json` — 6 paneles:
+
+1. `up` por servicio (stat UP/DOWN)
+2. Peticiones HTTP/s: `sum by (job) (rate(http_server_requests_seconds_count[1m]))`
+3. Latencia media: `rate(..._sum[1m]) / clamp_min(rate(..._count[1m]), 1)`
+4. Heap JVM: `sum by (job) (jvm_memory_used_bytes{area="heap"})`
+5. Errores 5xx: `..._count{status=~"5.."}`
+6. Circuit breaker: `resilience4j_circuitbreaker_state{state=~"closed|open|half_open"}`
+
+### Resultados S15
+
+| Prueba | Resultado |
+|---|---|
+| Actuator (`/actuator`, health, metrics, prometheus) | 200 en los 5 servicios |
+| Prometheus `/targets` | 6/6 UP |
+| Carga real (120 s por gateway) | 1536 peticiones, 0 no-2xx |
+| Data source Grafana | Save & test OK |
+| Falla de categoría | `up=0`, target DOWN ≤ 10 s, CB `OPEN` |
+| Recuperación | `up=1`, CB `CLOSED` |
+| Regresión S11–S14 | 47/47, 42/42, 12/12 |
+
+### Instalación y hashes
+
+| Herramienta | Versión | SHA-256 | Ruta |
+|---|---|---|---|
+| Prometheus | 3.16.0 | `89c03c2f24400fb58668440b6d7226f68564acda27d657e77acfbda42be32cb3` | `C:\Prometheus` |
+| Grafana OSS | 13.3.2 | `29137867c59d769b256959b264ee82e02b11cf87e44403bc58ebd2f230302319` | `C:\Grafana` |
+
+Fuentes oficiales: `https://prometheus.io/download/` (release `v3.16.0` de
+`prometheus/prometheus`) y `https://grafana.com/grafana/download`
+(`grafana-13.3.2.windows-amd64.zip`). Ambos hashes se verificaron antes de
+descomprimir.
+
+### Nota sobre MySQL (3306 → 3307)
+
+El servicio Windows **`MySQL84`** ocupa el puerto 3306 y no contiene las bases
+`bd_*_dev`; detenerlo requiere administrador/UAC. Durante S15 se usó el MySQL
+portable de S11–S14 en **3307**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File run\start-all.ps1 -DbPort 3307
+$env:LAB_DB_PORT = '3307'   # para los scripts de regresión que reinician servicios
+```
+
+Para la entrega final: detener `MySQL84` como administrador, arrancar el
+portable en 3306 y ejecutar `run\start-all.ps1` sin `-DbPort`.
+
+### Detener todo
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\s15-stop-observability.ps1
+powershell -ExecutionPolicy Bypass -File run\stop-all.ps1
+```
+
 ## Bitácora
 
-Vault de Obsidian: `C:\Users\Usuario\Documents\Microservicios\Lab_Microservicios` (abrir como vault). Empieza por `00 Índice (MOC).md`. Las evidencias de S14 están en `Lab_Microservicios/assets/s14/` y la nota de evidencias es `S14 - Evidencias.md`.
+Vault de Obsidian: `C:\Users\Usuario\Documents\Microservicios\Lab_Microservicios` (abrir como vault). Empieza por `00 Índice (MOC).md`. Las evidencias de S14 están en `Lab_Microservicios/assets/s14/` y la nota de evidencias es `31 S14 - Evidencias.md`; las de S15 están en `Lab_Microservicios/attachments/S15/` y la nota es `38 S15 - Pruebas y capturas.md`.

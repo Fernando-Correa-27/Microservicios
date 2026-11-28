@@ -34,6 +34,9 @@ Test-NetConnection localhost -Port 3306
 | MySQL 8.4 | ⚠️ instalado, sin servicio | Inicializar data dir y arrancar `mysqld` |
 | Git | ✅ 2.x | `git init` en la carpeta del lab |
 | Herramienta HTTP | ✅ `curl.exe` | Pruebas con archivos JSON |
+| Prometheus 3.16.0 | ✅ S15 | Zip oficial en `C:\Prometheus` |
+| Grafana OSS 13.3.2 | ✅ S15 | Zip oficial en `C:\Grafana` |
+| Node + Playwright | ✅ S15 | Solo para capturas (`scripts\capturas`) |
 
 ## Instalación de Java 25
 

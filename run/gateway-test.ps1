@@ -212,7 +212,13 @@ Check 'GET /api/pedidos sigue OK'    200 (Req GET '/api/pedidos')
 
 Write-Host '  Reiniciando producto-service...'
 $jar = Join-Path $root 'producto-service\target\producto-service-0.0.1-SNAPSHOT.jar'
-Start-Process -FilePath $java -ArgumentList '-jar', "`"$jar`"" `
+$restartArgs = @('-jar', "`"$jar`"")
+# GLAB-S15: permite 3307 cuando MySQL84 ocupa 3306 (ver README).
+if ($env:LAB_DB_PORT) {
+    $dbUrl = "jdbc:mysql://localhost:$($env:LAB_DB_PORT)/bd_producto_dev?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima&characterEncoding=UTF-8"
+    $restartArgs += "--spring.datasource.url=$dbUrl"
+}
+Start-Process -FilePath $java -ArgumentList $restartArgs `
     -RedirectStandardOutput (Join-Path $logDir 'producto-service.out.log') `
     -RedirectStandardError (Join-Path $logDir 'producto-service.err.log') `
     -WindowStyle Hidden

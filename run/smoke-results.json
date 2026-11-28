@@ -5,7 +5,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "[{\"apellidos\":\"Torres\",\"direccion\":\"Av. Lima 123\",\"estado\":\"ACTIVO\",\"id\":1,\"nombre\":\"Ana\",\"nroDni\":\"45678912\",\"telefono\":\"987654321\"},{\"apellidos\":\"Perez\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":2,\"nombre\":\"Juan\",\"nroDni\":\"12345678\",\"telefono\":\"987654321\"},{\"apellidos\":\"Test\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":3,\"nombre\":\"Smoke\",\"nroDni\":\"27505357\",\"telefono\":\"900000000\"},{\"apellidos\":\"Test\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":4,\"nombre\":\"Smoke\",\"nroDni\":\"94080270\",\"telefono\":\"900000000\"}]"
+        "Detalle":  "[{\"apellidos\":\"Torres\",\"direccion\":\"Av. Lima 123\",\"estado\":\"ACTIVO\",\"id\":1,\"nombre\":\"Ana\",\"nroDni\":\"45678912\",\"telefono\":\"987654321\"},{\"apellidos\":\"Perez\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":2,\"nombre\":\"Juan\",\"nroDni\":\"12345678\",\"telefono\":\"987654321\"},{\"apellidos\":\"Test\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":3,\"nombre\":\"Smoke\",\"nroDni\":\"27505357\",\"telefono\":\"900000000\"},{\"apellidos\":\"Test\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":4,\"nombre\":\"Smoke\",\"nroDni\":\"94080270\",\"telefono\":\"900000000\"},{\"apellidos\":\"Test\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":5,\"nombre\":\"Smoke\",\"nroDni\":\"37210532\",\"telefono\":\"900000000\"}]"
     },
     {
         "Prueba":  "Obtener cliente 1",
@@ -21,7 +21,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Cliente no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.387967\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Cliente no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:02.5724569\"}"
     },
     {
         "Prueba":  "Cliente id no numerico",
@@ -29,7 +29,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Parámetro inválido: id\",\"timestamp\":\"2026-11-19T20:40:26.4033874\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Parámetro inválido: id\",\"timestamp\":\"2026-11-27T00:31:02.6076572\"}"
     },
     {
         "Prueba":  "Cliente sin nombre",
@@ -37,7 +37,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"nombre\":\"El nombre es obligatorio\"},\"timestamp\":\"2026-11-19T20:40:26.4108441\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"nombre\":\"El nombre es obligatorio\"},\"timestamp\":\"2026-11-27T00:31:02.7141149\"}"
     },
     {
         "Prueba":  "Cliente telefono invalido",
@@ -45,7 +45,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"telefono\":\"El teléfono debe tener exactamente 9 dígitos\"},\"timestamp\":\"2026-11-19T20:40:26.416792\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"telefono\":\"El teléfono debe tener exactamente 9 dígitos\"},\"timestamp\":\"2026-11-27T00:31:02.72245\"}"
     },
     {
         "Prueba":  "DNI duplicado",
@@ -53,7 +53,7 @@
         "Esperado":  409,
         "Obtenido":  409,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Ya existe un cliente con DNI: 12345678\",\"timestamp\":\"2026-11-19T20:40:26.4242999\"}"
+        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Ya existe un cliente con DNI: 12345678\",\"timestamp\":\"2026-11-27T00:31:03.1429437\"}"
     },
     {
         "Prueba":  "Crear cliente valido",
@@ -61,7 +61,7 @@
         "Esperado":  201,
         "Obtenido":  201,
         "OK":  "SI",
-        "Detalle":  "{\"apellidos\":\"Test\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":5,\"nombre\":\"Smoke\",\"nroDni\":\"37210532\",\"telefono\":\"900000000\"}"
+        "Detalle":  "{\"apellidos\":\"Test\",\"direccion\":\"Av. X 1\",\"estado\":\"ACTIVO\",\"id\":9,\"nombre\":\"Smoke\",\"nroDni\":\"94867312\",\"telefono\":\"900000000\"}"
     },
     {
         "Prueba":  "Listar categorias",
@@ -69,7 +69,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "[{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},{\"id\":2,\"nombre\":\"Smoke 264841865\",\"estado\":\"ACTIVO\"},{\"id\":3,\"nombre\":\"Smoke 974046423\",\"estado\":\"ACTIVO\"}]"
+        "Detalle":  "[{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},{\"id\":2,\"nombre\":\"Smoke 264841865\",\"estado\":\"ACTIVO\"},{\"id\":3,\"nombre\":\"Smoke 974046423\",\"estado\":\"ACTIVO\"},{\"id\":4,\"nombre\":\"Smoke 86089561\",\"estado\":\"ACTIVO\"}]"
     },
     {
         "Prueba":  "Categoria id no numerico",
@@ -77,7 +77,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Parámetro inválido: id\",\"timestamp\":\"2026-11-19T20:40:26.4710746\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Parámetro inválido: id\",\"timestamp\":\"2026-11-27T00:31:03.2817808\"}"
     },
     {
         "Prueba":  "Categoria inexistente",
@@ -85,7 +85,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Categoría no encontrada con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.4789731\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Categoría no encontrada con id: 99999\",\"timestamp\":\"2026-11-27T00:31:03.3010285\"}"
     },
     {
         "Prueba":  "Categoria nombre vacio",
@@ -93,7 +93,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"nombre\":\"El nombre es obligatorio\"},\"timestamp\":\"2026-11-19T20:40:26.4839935\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"nombre\":\"El nombre es obligatorio\"},\"timestamp\":\"2026-11-27T00:31:03.3573886\"}"
     },
     {
         "Prueba":  "Actualizar categoria inexistente",
@@ -101,7 +101,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Categoría no encontrada con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.4905681\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Categoría no encontrada con id: 99999\",\"timestamp\":\"2026-11-27T00:31:03.3683735\"}"
     },
     {
         "Prueba":  "Crear categoria valida",
@@ -109,7 +109,7 @@
         "Esperado":  201,
         "Obtenido":  201,
         "OK":  "SI",
-        "Detalle":  "{\"id\":4,\"nombre\":\"Smoke 86089561\",\"estado\":\"ACTIVO\"}"
+        "Detalle":  "{\"id\":11,\"nombre\":\"Smoke 1241132842\",\"estado\":\"ACTIVO\"}"
     },
     {
         "Prueba":  "Listar productos",
@@ -117,7 +117,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "[{\"categoria\":{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},\"categoriaId\":1,\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75,\"stock\":7},{\"categoria\":{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},\"categoriaId\":1,\"id\":3,\"nombre\":\"Smoke 963730770\",\"precio\":12.50,\"stock\":3}]"
+        "Detalle":  "[{\"categoria\":{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},\"categoriaId\":1,\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75,\"stock\":7},{\"categoria\":{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},\"categoriaId\":1,\"id\":3,\"nombre\":\"Smoke 963730770\",\"precio\":12.50,\"stock\":3},{\"categoria\":{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},\"categoriaId\":1,\"id\":4,\"nombre\":\"Smoke 385375684\",\"precio\":12.50,\"stock\":3}]"
     },
     {
         "Prueba":  "Producto inexistente",
@@ -125,7 +125,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Producto no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.5466041\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Producto no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:03.4923618\"}"
     },
     {
         "Prueba":  "Producto precio negativo",
@@ -133,7 +133,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"precio\":\"El precio debe ser mayor a cero\"},\"timestamp\":\"2026-11-19T20:40:26.5506188\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"precio\":\"El precio debe ser mayor a cero\"},\"timestamp\":\"2026-11-27T00:31:03.5107118\"}"
     },
     {
         "Prueba":  "Producto categoria inexistente",
@@ -141,7 +141,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Recurso no encontrado en el servicio remoto\",\"timestamp\":\"2026-11-19T20:40:26.5638125\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Recurso no encontrado en el servicio remoto\",\"timestamp\":\"2026-11-27T00:31:03.5281611\"}"
     },
     {
         "Prueba":  "Crear producto valido",
@@ -149,7 +149,7 @@
         "Esperado":  201,
         "Obtenido":  201,
         "OK":  "SI",
-        "Detalle":  "{\"categoria\":{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},\"categoriaId\":1,\"id\":4,\"nombre\":\"Smoke 385375684\",\"precio\":12.50,\"stock\":3}"
+        "Detalle":  "{\"categoria\":{\"id\":1,\"nombre\":\"Categoria Gateway Editada\",\"estado\":\"ACTIVO\"},\"categoriaId\":1,\"id\":8,\"nombre\":\"Smoke 933831141\",\"precio\":12.50,\"stock\":3}"
     },
     {
         "Prueba":  "Listar pedidos",
@@ -157,7 +157,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "[{\"cantidad\":2,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"ANULADO\",\"id\":1,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}]"
+        "Detalle":  "[{\"cantidad\":2,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"ANULADO\",\"id\":1,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}},{\"cantidad\":1,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"ANULADO\",\"id\":2,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}},{\"cantidad\":2,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"ANULADO\",\"id\":3,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}},{\"cantidad\":2,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"ATENDIDO\",\"id\":4,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}]"
     },
     {
         "Prueba":  "Pedido cliente inexistente",
@@ -165,7 +165,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Cliente no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.6474289\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Cliente no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:03.8352835\"}"
     },
     {
         "Prueba":  "Pedido producto inexistente",
@@ -173,7 +173,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Producto no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.6683734\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Producto no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:03.8548236\"}"
     },
     {
         "Prueba":  "Pedido cantidad 0",
@@ -181,7 +181,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"cantidad\":\"La cantidad debe ser mayor a cero\"},\"timestamp\":\"2026-11-19T20:40:26.6736373\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"cantidad\":\"La cantidad debe ser mayor a cero\"},\"timestamp\":\"2026-11-27T00:31:03.8738571\"}"
     },
     {
         "Prueba":  "Pedido sin cantidad",
@@ -189,7 +189,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"cantidad\":\"La cantidad es obligatoria\"},\"timestamp\":\"2026-11-19T20:40:26.6788472\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"cantidad\":\"La cantidad es obligatoria\"},\"timestamp\":\"2026-11-27T00:31:03.883943\"}"
     },
     {
         "Prueba":  "Pedido inexistente",
@@ -197,7 +197,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Pedido no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.6864773\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Pedido no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:03.8937863\"}"
     },
     {
         "Prueba":  "Crear pedido valido",
@@ -205,7 +205,7 @@
         "Esperado":  201,
         "Obtenido":  201,
         "OK":  "SI",
-        "Detalle":  "{\"cantidad\":1,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"PENDIENTE\",\"id\":2,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}"
+        "Detalle":  "{\"cantidad\":1,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"PENDIENTE\",\"id\":5,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}"
     },
     {
         "Prueba":  "GET pedido compuesto (cliente+producto)",
@@ -213,7 +213,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "{\"cantidad\":1,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"PENDIENTE\",\"id\":2,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}"
+        "Detalle":  "{\"cantidad\":1,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"PENDIENTE\",\"id\":5,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}"
     },
     {
         "Prueba":  "Anular pedido PENDIENTE",
@@ -221,7 +221,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "{\"cantidad\":1,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"ANULADO\",\"id\":2,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}"
+        "Detalle":  "{\"cantidad\":1,\"cliente\":{\"apellido\":\"Torres\",\"id\":1,\"nombre\":\"Ana\"},\"estado\":\"ANULADO\",\"id\":5,\"producto\":{\"id\":1,\"nombre\":\"Producto Gateway Editado\",\"precio\":15.75}}"
     },
     {
         "Prueba":  "Pedido ANULADO no se atiende",
@@ -229,7 +229,7 @@
         "Esperado":  409,
         "Obtenido":  409,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Transicion no permitida: ANULADO -\u003e ATENDIDO. Solo un pedido PENDIENTE puede cambiar de estado\",\"timestamp\":\"2026-11-19T20:40:26.843539\"}"
+        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Transicion no permitida: ANULADO -\u003e ATENDIDO. Solo un pedido PENDIENTE puede cambiar de estado\",\"timestamp\":\"2026-11-27T00:31:04.2066767\"}"
     },
     {
         "Prueba":  "Listar pacientes",
@@ -245,7 +245,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Paciente no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.8721364\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Paciente no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:04.2930239\"}"
     },
     {
         "Prueba":  "Paciente dni invalido",
@@ -253,7 +253,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"dni\":\"El DNI debe tener exactamente 8 dígitos\"},\"timestamp\":\"2026-11-19T20:40:26.8777428\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"dni\":\"El DNI debe tener exactamente 8 dígitos\"},\"timestamp\":\"2026-11-27T00:31:04.4514427\"}"
     },
     {
         "Prueba":  "Paciente dni duplicado",
@@ -261,7 +261,7 @@
         "Esperado":  409,
         "Obtenido":  409,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Ya existe un paciente con DNI: 45678912\",\"timestamp\":\"2026-11-19T20:40:26.885353\"}"
+        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Ya existe un paciente con DNI: 45678912\",\"timestamp\":\"2026-11-27T00:31:04.8325789\"}"
     },
     {
         "Prueba":  "Listar especialidades",
@@ -285,7 +285,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Médico no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.93644\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Médico no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:04.9501247\"}"
     },
     {
         "Prueba":  "Medico especialidad inexistente",
@@ -293,7 +293,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Especialidad no encontrada con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.9438638\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Especialidad no encontrada con id: 99999\",\"timestamp\":\"2026-11-27T00:31:05.5160658\"}"
     },
     {
         "Prueba":  "Medico cmp duplicado",
@@ -301,7 +301,7 @@
         "Esperado":  409,
         "Obtenido":  409,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Ya existe un médico con CMP: 45678\",\"timestamp\":\"2026-11-19T20:40:26.9507476\"}"
+        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Ya existe un médico con CMP: 45678\",\"timestamp\":\"2026-11-27T00:31:05.5277831\"}"
     },
     {
         "Prueba":  "Listar citas",
@@ -309,7 +309,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "[]"
+        "Detalle":  "[{\"estado\":\"ATENDIDA\",\"fecha\":\"2026-12-20\",\"hora\":\"11:00:00\",\"idCita\":1,\"idMedico\":1,\"idPaciente\":1,\"motivo\":\"Smoke\"}]"
     },
     {
         "Prueba":  "Cita paciente inexistente",
@@ -317,7 +317,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Paciente no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:26.9869491\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Paciente no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:06.7097952\"}"
     },
     {
         "Prueba":  "Cita medico inexistente",
@@ -325,7 +325,7 @@
         "Esperado":  404,
         "Obtenido":  404,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Médico no encontrado con id: 99999\",\"timestamp\":\"2026-11-19T20:40:27.0045787\"}"
+        "Detalle":  "{\"codigo\":\"404\",\"mensaje\":\"Médico no encontrado con id: 99999\",\"timestamp\":\"2026-11-27T00:31:06.7434305\"}"
     },
     {
         "Prueba":  "Cita sin fecha",
@@ -333,7 +333,7 @@
         "Esperado":  400,
         "Obtenido":  400,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"fecha\":\"La fecha es obligatoria\"},\"timestamp\":\"2026-11-19T20:40:27.0093645\"}"
+        "Detalle":  "{\"codigo\":\"400\",\"mensaje\":\"Error de validación en la petición\",\"errores\":{\"fecha\":\"La fecha es obligatoria\"},\"timestamp\":\"2026-11-27T00:31:06.759003\"}"
     },
     {
         "Prueba":  "Crear cita valida",
@@ -341,7 +341,7 @@
         "Esperado":  201,
         "Obtenido":  201,
         "OK":  "SI",
-        "Detalle":  "{\"estado\":\"PROGRAMADA\",\"fecha\":\"2026-12-20\",\"hora\":\"11:00:00\",\"idCita\":1,\"idMedico\":1,\"idPaciente\":1,\"motivo\":\"Smoke\"}"
+        "Detalle":  "{\"estado\":\"PROGRAMADA\",\"fecha\":\"2026-12-20\",\"hora\":\"11:00:00\",\"idCita\":2,\"idMedico\":1,\"idPaciente\":1,\"motivo\":\"Smoke\"}"
     },
     {
         "Prueba":  "Transicion PROGRAMADA-\u003eCONFIRMADA",
@@ -349,7 +349,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "{\"estado\":\"CONFIRMADA\",\"fecha\":\"2026-12-20\",\"hora\":\"11:00:00\",\"idCita\":1,\"idMedico\":1,\"idPaciente\":1,\"motivo\":\"Smoke\"}"
+        "Detalle":  "{\"estado\":\"CONFIRMADA\",\"fecha\":\"2026-12-20\",\"hora\":\"11:00:00\",\"idCita\":2,\"idMedico\":1,\"idPaciente\":1,\"motivo\":\"Smoke\"}"
     },
     {
         "Prueba":  "Transicion CONFIRMADA-\u003eATENDIDA",
@@ -357,7 +357,7 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "{\"estado\":\"ATENDIDA\",\"fecha\":\"2026-12-20\",\"hora\":\"11:00:00\",\"idCita\":1,\"idMedico\":1,\"idPaciente\":1,\"motivo\":\"Smoke\"}"
+        "Detalle":  "{\"estado\":\"ATENDIDA\",\"fecha\":\"2026-12-20\",\"hora\":\"11:00:00\",\"idCita\":2,\"idMedico\":1,\"idPaciente\":1,\"motivo\":\"Smoke\"}"
     },
     {
         "Prueba":  "Cita terminal no cambia",
@@ -365,7 +365,7 @@
         "Esperado":  409,
         "Obtenido":  409,
         "OK":  "SI",
-        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Transición no permitida: ATENDIDA -\u003e CANCELADA. Estados terminales: ATENDIDA y CANCELADA\",\"timestamp\":\"2026-11-19T20:40:27.1865564\"}"
+        "Detalle":  "{\"codigo\":\"409\",\"mensaje\":\"Transición no permitida: ATENDIDA -\u003e CANCELADA. Estados terminales: ATENDIDA y CANCELADA\",\"timestamp\":\"2026-11-27T00:31:07.0506251\"}"
     },
     {
         "Prueba":  "Obtener atencion de la cita",
@@ -373,6 +373,6 @@
         "Esperado":  200,
         "Obtenido":  200,
         "OK":  "SI",
-        "Detalle":  "{\"diagnostico\":\"Control\",\"fechaRegistro\":\"2026-11-19T20:40:27\",\"idAtencion\":1,\"observaciones\":\"OK\",\"tratamiento\":\"Reposo\"}"
+        "Detalle":  "{\"diagnostico\":\"Control\",\"fechaRegistro\":\"2026-11-27T00:31:07\",\"idAtencion\":2,\"observaciones\":\"OK\",\"tratamiento\":\"Reposo\"}"
     }
 ]

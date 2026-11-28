@@ -1,7 +1,7 @@
 ---
-tags: [lab, conclusiones, glab-s11, glab-s14, retrospectiva]
+tags: [lab, conclusiones, glab-s11, glab-s14, glab-s15, retrospectiva]
 created: 2026-11-01
-updated: 2026-11-19
+updated: 2026-11-27
 ---
 
 # 15. Conclusiones — GLAB-S11
@@ -197,3 +197,20 @@ Enlaces: [[21 API Gateway]] · [[22 Rutas del gateway (predicados, lb y balanceo
 > "La configuración centralizada y la resiliencia se parecen en algo: ambas fallan en silencio cuando están mal puestas. Un YAML en el nivel equivocado o un fallback en la anotación interna no producen errores; simplemente no hacen nada. La diferencia entre 'funciona' y 'creo que funciona' fueron los logs y los endpoints de actuator."
 
 Enlaces: [[26 Config Server]] · [[27 Perfiles centralizados y recarga]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]]
+
+## Conclusiones GLAB-S15
+
+1. **Actuator convierte al servicio en su propia fuente de verdad.** Antes de S15, "el servicio está bien" dependía de probar endpoints de negocio. Con `/actuator/health` se ve en una sola llamada que la BD responde, que el Config Server entregó los YAML, que Eureka ve a los demás y que el circuito está cerrado. Esa vista agregada es la que faltaba para diagnosticar sin adivinar.
+
+2. **El modelo pull hace visible la caída sin instrumentar al cliente.** Prometheus no necesita que el servicio avise: si deja de responder, `up` pasa a 0 en el siguiente scrape y el target queda DOWN. Fue la evidencia más limpia de la prueba de falla: no dependió de logs ni de un health mal escrito, sino de que el puerto 8082 dejó de contestar. La contrapartida es que el intervalo de scrape define la latencia de detección (aquí, ≤ 10 s con 5 s de intervalo).
+
+3. **Las métricas no son "extras": son el contrato entre S14 y S15.** El mismo fallo que en S14 se probaba con `curl` y el estado del circuito ahora se puede ver como `up=0`, un pico de 5xx y `resilience4j_circuitbreaker_state{state="open"}=1` en el mismo dashboard. Eso demuestra que la resiliencia no es solo un comportamiento, sino una señal medible; sin Micrometer, el circuit breaker sería invisible para operaciones.
+
+4. **Un panel sin datos puede ser una buena noticia.** El panel de 5xx mostró "No data" durante la carga normal porque no hubo errores; solo se llenó con los 503 de las escrituras durante la falla. Distinguir "no hay errores" de "la consulta está mal" exige verificar la métrica en `/actuator/prometheus` y en la vista instantánea de Prometheus. En observabilidad, la ausencia de datos también es un dato que hay que saber interpretar.
+
+5. **La comodidad de desarrollo es deuda de producción.** `include: "*"` y `show-details: always` hicieron posible explorar 75 métricas y todos los endpoints sin fricción, pero también expusieron `/env`, `/configprops` y `/heapdump`. La versión de producción debe reducir la lista a `health,info,prometheus`, usar `show-details: when-authorized` y aislar Actuator en la red de monitoreo. La misma herramienta que da visibilidad puede filtrar credenciales o memoria.
+
+> [!quote] Cierre S15
+> "Observar no es mirar más gráficos: es tener una señal que cambie cuando el sistema cambia. En S15 esa señal fue `up`, y con ella la caída de un servicio dejó de ser una sospecha para convertirse en un hecho medible, con hora, target y circuito."
+
+Enlaces: [[32 Observabilidad - los tres pilares]] · [[33 Actuator]] · [[34 Micrometer y Prometheus]] · [[35 Prometheus]] · [[36 Grafana]] · [[38 S15 - Pruebas y capturas]]

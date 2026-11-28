@@ -1,6 +1,7 @@
 ---
 tags:
   - glab-s11
+  - glab-s15
   - errores
   - troubleshooting
 fecha: 2026-11-01
@@ -471,4 +472,72 @@ respuestas. Además `gateway-test.ps1` resuelve `java.exe` desde
 > ningún error: simplemente no hace nada. Los logs y actuator fueron la única
 > forma de comprobarlo.
 
-Enlaces: [[26 Config Server]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]]
+## S15 — Observabilidad
+
+### 22 · `management` duplicado y `"*"` sin comillas
+
+La guía pide pegar el bloque `management` al final del `application.yml`. En
+producto y pedido ya existía una sección de S14: dos claves raíz `management`
+hacen fallar el YAML (o, según el parser, se pierde una). Además `include: *`
+sin comillas es inválido porque `*` es un alias YAML.
+
+Fix: se **fusionó** la sección existente y se dejó `include: "*"` con comillas.
+Comprobación: `/actuator` devuelve los endpoints y el arranque no falla.
+
+### 23 · La guía no configura el scrape de Prometheus
+
+La guía solo dice "detener y volver a ejecutar". Sin `prometheus.yml` con
+`metrics_path: /actuator/prometheus` y los targets, la pestaña `/targets` queda
+vacía. Fix: se escribió el YAML completo (6 jobs, `scrape_interval: 5s`) y se
+versionó en `observabilidad/prometheus/`.
+
+### 24 · Puerto 3306 ocupado por el servicio MySQL84 (UAC)
+
+`Stop-Service MySQL84` falla con "No se puede abrir el servicio" desde una
+consola no elevada. El servicio usa otro datadir y no tiene las bases de S11–S14.
+Fix temporal acordado con el usuario: MySQL portable en **3307** y
+`run\start-all.ps1 -DbPort 3307`; los scripts de regresión leen `LAB_DB_PORT`.
+Pendiente: detener MySQL84 como administrador y volver a 3306 para la entrega.
+
+### 25 · Reinicios de la regresión apuntaban a 3306
+
+`gateway-test.ps1` reiniciaba producto con `java -jar` sin sobreescribir la URL,
+por lo que el servicio moría al conectar a 3306 (sin las bases). Fix: se agregó
+soporte de `LAB_DB_PORT` en `gateway-test.ps1` y `scripts/_common.ps1`. Sin la
+variable, el comportamiento por defecto sigue siendo 3306.
+
+### 26 · Primer `gateway-test` dio 27/42 por caché de Eureka/gateway
+
+Tras reiniciar producto a mano, el gateway conservó durante unos segundos la
+instancia anterior y devolvió 503 a todas las rutas de producto (y pedido, que
+depende de producto). No era un fallo del código: faltaba esperar el registro y
+la caché del load balancer. Fix: esperar a que Eureka muestre `UP` y repetir;
+resultado **42/42**.
+
+### 27 · Grafana 13 exige cambiar la contraseña inicial
+
+Aun con `disable_initial_password_change = true`, el primer login muestra
+"Update your password". Fix en Playwright: detectar el texto y pulsar **Skip**.
+Para producción: cambiar la contraseña y no versionarla.
+
+### 28 · Captura de dashboards cortada a 900 px
+
+Grafana usa un contenedor con scroll propio; `fullPage: true` no lo expande y la
+captura se cortaba antes del panel del circuit breaker. Fix: para los dashboards
+se usa un viewport de 1400×1250 y se restaura a 1400×900 después.
+
+### 29 · Scripts que "colgaban" la consola al reiniciar servicios
+
+Al ejecutar `powershell ... | Tee-Object`, el proceso Java reiniciado heredaba el
+handle de la tubería y el pipeline no recibía EOF aunque el script hubiera
+terminado. Fix: redirigir a archivo con `cmd /c "... > salida.txt 2>&1"` en lugar
+de usar una tubería. Es un detalle del entorno, no del laboratorio.
+
+> [!tip] Lección
+> En observabilidad, la configuración también falla en silencio: un
+> `metrics_path` equivocado deja el target DOWN sin romper el servicio, y un
+> panel con "No data" puede significar "no hubo errores" o "la consulta está
+> mal". La diferencia se ve comparando `/targets`, `/actuator/prometheus` y la
+> consulta instantánea en Prometheus.
+
+Enlaces: [[26 Config Server]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]] · [[33 Actuator]] · [[35 Prometheus]] · [[36 Grafana]]

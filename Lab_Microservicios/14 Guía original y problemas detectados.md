@@ -1,7 +1,7 @@
 ---
-tags: [lab, guia-original, problemas, correcciones, glab-s11]
+tags: [lab, guia-original, problemas, correcciones, glab-s11, glab-s15]
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-27
 ---
 
 # 14. Guía original y problemas detectados — GLAB-S11
@@ -403,4 +403,23 @@ Enlaces: [[17 Decisión de versiones Boot 4 + Spring Cloud 2025.1.x]] · [[11 Er
 | Servicios de clínica (8085–8087) también con ruta explícita | Son opcionales; se publicaron igual que el catálogo |
 | `GET /api/pedidos/{id}` devuelve `estado` | Contrato de S12, no de S13 |
 
-Enlaces: [[25 Spring Cloud Gateway 5 (cambios y versiones)]] · [[11 Errores y soluciones]]
+## S15 — Inconsistencias de la guía de observabilidad
+
+| # | Problema en la guía | Cómo se resolvió |
+|---|---|---|
+| 1 | `micrometer-registry-prometheus` aparece **dos veces** en el pom | Se declaró una sola vez por servicio |
+| 2 | No incluye `management.prometheus.metrics.export.enabled: true` | Se agregó explícitamente |
+| 3 | Pega un segundo bloque `management` sin ver el de S14 | Se fusionó en una sola clave raíz |
+| 4 | `include: *` sin comillas (YAML inválido) | `include: "*"` |
+| 5 | No explica cómo configurar `prometheus.yml` (solo "detener y volver a ejecutar") | Se escribió el scrape completo con 6 jobs y se versionó |
+| 6 | No fija `scrape_interval` | Se usó `5s` (y `scrape_timeout: 4s`) |
+| 7 | No aclara que Prometheus usa pull y que el target debe ser alcanzable | Se documentó el modelo pull y se verificó `/targets` |
+| 8 | Usa enlaces con parámetros de seguimiento (`?utm_source=chatgpt.com`) | Se usaron las URLs limpias oficiales |
+| 9 | Pasos numerados con saltos y referencias al "servicio service-producto" | Se siguió el orden real: Actuator → Prometheus → Grafana → falla |
+| 10 | No menciona que Grafana 13 obliga a cambiar la contraseña inicial | Se usó **Skip** y se documentó |
+| 11 | No advierte del riesgo de `include: "*"` + `show-details: always` | Se documentó como pendiente de producción (env, heapdump, configprops, BD) |
+| 12 | No propone centralizar `management` en `config-repo` | Se documentó como alternativa ([[34 Micrometer y Prometheus]]) |
+| 13 | No incluye el estado del circuit breaker en el dashboard | Se agregó el panel 6 con `resilience4j_circuitbreaker_state` |
+| 14 | No explica que "No data" en 5xx puede ser correcto | Se aclaró en la nota de Grafana y en las evidencias |
+
+Enlaces: [[25 Spring Cloud Gateway 5 (cambios y versiones)]] · [[11 Errores y soluciones]] · [[32 Observabilidad - los tres pilares]] · [[38 S15 - Pruebas y capturas]]

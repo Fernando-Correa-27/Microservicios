@@ -2,6 +2,7 @@
 tags:
   - glab-s11
   - glab-s14
+  - glab-s15
   - bitacora
   - pasos
 fecha: 2026-11-01
@@ -704,4 +705,36 @@ Resultado: commit `e10a992` y tag `s13-final`.
 - Resultado: `smoke-test.ps1` **47/47** y `gateway-test.ps1` **42/42**, incluido el 503 por `producto-service` caído (89 s) y la recuperación (28 s).
 - `scripts\s14-config-check.ps1`: 12/12 combinaciones servicio/perfil en OK.
 
-Enlaces: [[26 Config Server]] · [[27 Perfiles centralizados y recarga]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]]
+### Paso 13 · S15 — Actuator en los 5 servicios
+
+- Se agregó `spring-boot-starter-actuator` a producto, cliente, categoría y pedido; también a gateway para tener un target más.
+- El bloque `management` se **fusionó** con el de S14 en producto y pedido: una sola clave raíz, `include: "*"` con comillas, `show-details: always` y `prometheus.metrics.export.enabled: true`.
+- Ya estaban en el pom `micrometer-registry-prometheus` y el starter: no hizo falta ningún módulo extra de Boot 4. `/actuator`, `/actuator/health`, `/actuator/metrics` y `/actuator/prometheus` respondieron 200 en los 5 servicios.
+- Health de producto: `db`, `clientConfigServer`, `discoveryComposite`, `circuitBreakers`, `diskSpace`, `ping`, `refreshScope`, `ssl`.
+
+### Paso 14 · S15 — Prometheus
+
+- Instalado **Prometheus 3.16.0** en `C:\Prometheus` desde el release oficial, hash SHA-256 verificado.
+- La guía omitía el scrape: se escribió `observabilidad/prometheus/prometheus.yml` con `scrape_interval: 5s`, `metrics_path: /actuator/prometheus` y 6 jobs (8080–8084 + self). Se copia a `C:\Prometheus` al arrancar.
+- Verificado `/-/ready`, `/targets` (6/6 UP) y `up` por API. PromQL probado: `up`, `rate`, `sum by`, latencia, heap, 5xx y estado del circuit breaker.
+
+### Paso 15 · S15 — Grafana
+
+- Instalado **Grafana 13.3.2** en `C:\Grafana` (zip, sin admin), puerto 3000.
+- Data source `Prometheus` (`http://localhost:9090`, uid `prometheus-s15`) creado por API y verificado con el endpoint de salud ("Successfully queried the Prometheus API").
+- Dashboard **"Microservicios Tecsup"** de 6 paneles importado por API y versionado en `observabilidad/grafana/dashboard-microservicios.json`.
+- Grafana 13 pidió cambiar la contraseña inicial: la automatización pulsa **Skip** (admin/admin solo para el laboratorio).
+
+### Paso 16 · S15 — Carga, falla y recuperación
+
+- `scripts/s15-load.ps1 -Seconds 120` por el gateway: **1536 peticiones, 0 no-2xx**. Los paneles mostraron tráfico y latencia reales.
+- `scripts/s15-failure-demo.ps1`: detuvo categoría → `up=0` y target DOWN en ≤ 10 s → lecturas 200 con fallback, escrituras 503 → circuito **OPEN** (`failedCalls=3`, `failureRate=60%`) → reinicio → `up=1` y circuito **CLOSED**.
+- Capturas de Prometheus y Grafana en los tres estados (normal, falla, recuperación).
+
+### Paso 17 · S15 — Regresión S11–S14
+
+- Con `LAB_DB_PORT=3307`: `smoke-test.ps1` **47/47**, `gateway-test.ps1` **42/42**, `s14-config-check.ps1` **12/12**.
+- Demos de resiliencia: CB `OPEN → CLOSED`, Retry 3 intentos en 13.11 s, Bulkhead 2 reales + 3 fallback.
+- Incidencias: el servicio `MySQL84` ocupa 3306 y no se puede detener sin UAC (se usó el portable en 3307); `gateway-test.ps1` necesitó `LAB_DB_PORT` para el reinicio de producto; la primera ejecución dio 27/42 por lanzarse antes de que Eureka/gateway refrescaran la instancia de producto.
+
+Enlaces: [[26 Config Server]] · [[27 Perfiles centralizados y recarga]] · [[28 Resilience4j - Circuit Breaker]] · [[29 Resilience4j - Retry]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]] · [[32 Observabilidad - los tres pilares]] · [[38 S15 - Pruebas y capturas]]

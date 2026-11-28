@@ -1,7 +1,7 @@
 ---
-tags: [lab, comandos, cheatsheet, glab-s11, glab-s12, glab-s13, glab-s14, powershell, mysql, maven, git]
+tags: [lab, comandos, cheatsheet, glab-s11, glab-s12, glab-s13, glab-s14, glab-s15, powershell, mysql, maven, git]
 created: 2026-11-01
-updated: 2026-11-19
+updated: 2026-11-27
 ---
 
 # 16. Comandos útiles — GLAB-S11
@@ -545,4 +545,101 @@ curl.exe -s -X POST http://localhost:8080/api/productos `
   -H "Content-Type: application/json; charset=utf-8" --data-binary "@$env:TEMP\producto.json"
 ```
 
-Enlaces: [[26 Config Server]] · [[28 Resilience4j - Circuit Breaker]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]]
+## GLAB-S15 — Observabilidad
+
+### Arranque y parada
+
+```powershell
+# Servicios (MySQL portable en 3307 mientras MySQL84 ocupe 3306)
+powershell -ExecutionPolicy Bypass -File run\start-all.ps1 -DbPort 3307
+
+# Solo los 4 servicios del catálogo + gateway (ahorra RAM)
+powershell -ExecutionPolicy Bypass -File run\start-all.ps1 -CoreOnly -DbPort 3307
+
+# Prometheus (9090) + Grafana (3000)
+powershell -ExecutionPolicy Bypass -File scripts\s15-start-observability.ps1
+
+# Data source + dashboard por API
+powershell -ExecutionPolicy Bypass -File scripts\s15-provision-grafana.ps1
+
+# Detener observabilidad
+powershell -ExecutionPolicy Bypass -File scripts\s15-stop-observability.ps1
+
+# Detener todo
+powershell -ExecutionPolicy Bypass -File run\stop-all.ps1
+```
+
+### Actuator
+
+```powershell
+# Índice, salud, catálogo y métrica concreta
+curl.exe -s http://localhost:8083/actuator
+curl.exe -s http://localhost:8083/actuator/health
+curl.exe -s http://localhost:8083/actuator/metrics
+curl.exe -s http://localhost:8083/actuator/metrics/http.server.requests
+
+# Texto Prometheus
+curl.exe -s http://localhost:8083/actuator/prometheus | Select-String '^jvm_memory_used_bytes'
+
+# Circuit breakers de producto y pedido
+curl.exe -s http://localhost:8083/actuator/circuitbreakers
+curl.exe -s http://localhost:8084/actuator/circuitbreakers
+```
+
+### Prometheus
+
+```powershell
+# Estado
+curl.exe -s http://localhost:9090/-/ready
+curl.exe -s http://localhost:9090/api/v1/targets
+curl.exe -s "http://localhost:9090/api/v1/query?query=up"
+
+# PromQL directo por API
+curl.exe -s "http://localhost:9090/api/v1/query?query=sum%20by%20(job)%20(rate(http_server_requests_seconds_count%5B1m%5D))"
+
+# Vista web
+Start-Process http://localhost:9090/targets
+Start-Process "http://localhost:9090/graph?g0.expr=up&g0.tab=1"
+```
+
+### Grafana
+
+```powershell
+Start-Process http://localhost:3000          # admin / admin
+# API con Basic auth
+$auth = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('admin:admin'))
+Invoke-RestMethod http://localhost:3000/api/health
+Invoke-RestMethod http://localhost:3000/api/datasources/uid/prometheus-s15/health -Headers @{Authorization=$auth}
+```
+
+### Carga, falla y capturas
+
+```powershell
+# Carga real por el gateway
+powershell -ExecutionPolicy Bypass -File scripts\s15-load.ps1 -Seconds 120
+
+# Falla de categoría + capturas + recuperación
+powershell -ExecutionPolicy Bypass -File scripts\s15-failure-demo.ps1 -DbPort 3307
+
+# Capturas (requiere npm install una vez)
+cd scripts\capturas
+node s15-captures.mjs --phase=all
+node s15-captures.mjs --phase=failure
+node s15-captures.mjs --phase=recovery
+```
+
+### Regresión con MySQL en 3307
+
+```powershell
+$env:LAB_DB_PORT = '3307'
+powershell -ExecutionPolicy Bypass -File run\smoke-test.ps1
+powershell -ExecutionPolicy Bypass -File run\gateway-test.ps1
+powershell -ExecutionPolicy Bypass -File scripts\s14-config-check.ps1
+```
+
+> [!tip] Tuberías y procesos en segundo plano
+> Si un script reinicia un servicio Java, evita `powershell ... | Tee-Object`:
+> el proceso hijo hereda el handle y la tubería no termina. Usa
+> `cmd /c "powershell ... > salida.txt 2>&1"`.
+
+Enlaces: [[26 Config Server]] · [[28 Resilience4j - Circuit Breaker]] · [[30 Resilience4j - Bulkhead]] · [[31 S14 - Evidencias]] · [[33 Actuator]] · [[35 Prometheus]] · [[36 Grafana]]

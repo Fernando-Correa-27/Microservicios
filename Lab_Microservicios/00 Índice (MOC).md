@@ -4,17 +4,18 @@ tags:
   - glab-s12
   - glab-s13
   - glab-s14
+  - glab-s15
   - microservicios
   - moc
 fecha: 2026-11-05
-actualizado: 2026-11-19
+actualizado: 2026-11-27
 estado: completado
 ---
 
-# 00 · Índice (MOC) — GLAB-S11 + S12 + S13 + S14 Microservicios
+# 00 · Índice (MOC) — GLAB-S11 + S12 + S13 + S14 + S15 Microservicios
 
 > [!abstract] Propósito del vault
-> Este vault es el **segundo cerebro** de los laboratorios **GLAB-S11 "Creación de Microservicios"**, **GLAB-S12 "Comunicación entre Servicios"**, **GLAB-S13 "Service Discovery y Gateway"** y **GLAB-S14 "Config Server y Resiliencia"** (Tecsup). Reúne entorno, arquitectura, código, decisiones, pruebas reales y conclusiones para poder estudiar o replicar los cuatro laboratorios sin volver a la guía.
+> Este vault es el **segundo cerebro** de los laboratorios **GLAB-S11 "Creación de Microservicios"**, **GLAB-S12 "Comunicación entre Servicios"**, **GLAB-S13 "Service Discovery y Gateway"**, **GLAB-S14 "Config Server y Resiliencia"** y **GLAB-S15 "Observabilidad"** (Tecsup). Reúne entorno, arquitectura, código, decisiones, pruebas reales y conclusiones para poder estudiar o replicar los cinco laboratorios sin volver a la guía.
 
 ## Mapa de notas
 
@@ -51,6 +52,13 @@ estado: completado
 | 29 | [[29 Resilience4j - Retry]] | `maxAttempts`, `waitDuration`, timeouts y orden de aspectos |
 | 30 | [[30 Resilience4j - Bulkhead]] | Concurrencia, rechazos y comparación con Retry |
 | 31 | [[31 S14 - Evidencias]] | JSON, logs, tablas y comandos reproducibles |
+| 32 | [[32 Observabilidad - los tres pilares]] | Logs, métricas y trazas; qué cubre S15 y qué no |
+| 33 | [[33 Actuator]] | Endpoints, health, seguridad y configuración en Boot 4 |
+| 34 | [[34 Micrometer y Prometheus]] | Registry, modelo pull, scrape y alternativa en config-repo |
+| 35 | [[35 Prometheus]] | Instalación, `prometheus.yml` y PromQL usado |
+| 36 | [[36 Grafana]] | Instalación, data source y dashboard de 6 paneles |
+| 37 | [[37 S15 - Registro de instalación]] | Versiones, rutas, hashes y acciones manuales |
+| 38 | [[38 S15 - Pruebas y capturas]] | 28 capturas, resultados y secuencia de falla |
 
 ## Estado de avance
 
@@ -81,7 +89,14 @@ estado: completado
 | S14 | Resiliencia a través del gateway 8080 | ✅ Fallback y 503 intactos |
 | S14 | Mejoras: scripts, timeouts RestClient, N+1 | ✅ Aplicadas y probadas |
 | S14 | Colección Postman | ✅ `GLAB-S14-Microservicios` (37 requests) |
-| Bitácora | Este vault | ✅ Actualizado a S14 |
+| S15 · Parte 1 | Actuator en producto, cliente, categoría, pedido y gateway | ✅ 5/5 servicios |
+| S15 · Parte 2 | `/actuator/prometheus` con Micrometer | ✅ 5/5, una sola dependencia |
+| S15 · Parte 3 | Prometheus 3.16.0 + scrape de 6 jobs | ✅ 6/6 targets UP |
+| S15 · Parte 4 | Grafana 13.3.2 + data source + dashboard | ✅ Save & test OK |
+| S15 · Parte 5 | Carga, falla de categoría y recuperación | ✅ `up=0` → CB OPEN → CLOSED |
+| S15 | PromQL, 6 paneles y 28 capturas | ✅ Completado |
+| S15 | Regresión S11–S14 | ✅ 47/47 · 42/42 · 12/12 |
+| Bitácora | Este vault | ✅ Actualizado a S15 |
 
 ## Puertos de un vistazo
 
@@ -97,11 +112,15 @@ estado: completado
 8085 paciente-service    bd_paciente_dev
 8086 medico-service      bd_medico_dev
 8087 cita-service        bd_cita_dev
+
+9090 prometheus          (scrape /actuator/prometheus cada 5 s)  <-- S15
+3000 grafana             (admin/admin en laboratorio)            <-- S15
 ```
 
-> [!tip] Arranque rápido (S14: Config Server → Eureka → servicios → gateway)
-> `powershell -ExecutionPolicy Bypass -File run\start-all.ps1`
-> Detener: `run\stop-all.ps1`. El script levanta **config-server en 8888**, espera, sigue con Eureka en 8761, luego los servicios en orden y **al final el gateway** en 8080. Con `-CoreOnly` omite la clínica; con `-NoGateway` no levanta el gateway. Más detalle en [[16 Comandos útiles]].
+> [!tip] Arranque rápido (S15: Config Server → Eureka → servicios → gateway → observabilidad)
+> `powershell -ExecutionPolicy Bypass -File run\start-all.ps1` (añade `-DbPort 3307` si MySQL84 ocupa 3306)
+> `powershell -ExecutionPolicy Bypass -File scripts\s15-start-observability.ps1`
+> Detener: `scripts\s15-stop-observability.ps1` y `run\stop-all.ps1`. El arranque levanta **config-server en 8888**, espera, sigue con Eureka en 8761, luego los servicios en orden y **al final el gateway** en 8080. Con `-CoreOnly` omite la clínica; con `-NoGateway` no levanta el gateway. Prometheus queda en 9090 y Grafana en 3000. Más detalle en [[16 Comandos útiles]].
 
 ## Cómo estudiar este vault
 
@@ -114,15 +133,21 @@ estado: completado
 7. Para S14 empieza por [[26 Config Server]] y [[27 Perfiles centralizados y recarga]].
 8. Aprende los patrones en [[28 Resilience4j - Circuit Breaker]], [[29 Resilience4j - Retry]] y [[30 Resilience4j - Bulkhead]].
 9. Reproduce las pruebas con [[31 S14 - Evidencias]].
-10. Sigue [[10 Bitácora por pasos]] para reproducir el laboratorio.
-11. Usa [[12 Pruebas HTTP]] para comprobar que tu implementación responde igual.
-12. Repasa [[11 Errores y soluciones]] antes de exponer el laboratorio.
-13. Cierra con [[15 Conclusiones]].
+10. Para S15 empieza por [[32 Observabilidad - los tres pilares]] y [[33 Actuator]].
+11. Entiende la cadena de métricas en [[34 Micrometer y Prometheus]] y [[35 Prometheus]].
+12. Revisa el dashboard en [[36 Grafana]] y el registro de instalación en [[37 S15 - Registro de instalación]].
+13. Reproduce la falla y las capturas con [[38 S15 - Pruebas y capturas]].
+14. Sigue [[10 Bitácora por pasos]] para reproducir el laboratorio.
+15. Usa [[12 Pruebas HTTP]] para comprobar que tu implementación responde igual.
+16. Repasa [[11 Errores y soluciones]] antes de exponer el laboratorio.
+17. Cierra con [[15 Conclusiones]].
 
 > [!info] Convenciones
 > - `dev` = perfil por defecto, BD `*_dev`.
 > - `prod` = perfil de ejemplo, host `servidor` inexistente (fallo esperado).
-> - Todas las pruebas se hicieron contra servicios reales con `curl.exe`, `run\smoke-test.ps1`, `run\gateway-test.ps1` y `scripts\s14-*.ps1`; no se usó la GUI de Postman.
+> - Todas las pruebas se hicieron contra servicios reales con `curl.exe`, `run\smoke-test.ps1`, `run\gateway-test.ps1` y `scripts\s14-*.ps1` / `s15-*.ps1`; no se usó la GUI de Postman.
 > - S12 mantiene **Spring Boot 4.1.2 + Java 25 + Spring Cloud 2025.1.4** en los 8 proyectos.
 > - S13 agrega `gateway-service` con las **mismas versiones** (Gateway 5.0.4): 9 proyectos en total.
 > - S14 agrega `config-server` (también Boot 4.1.2 / Java 25 / Spring Cloud 2025.1.4) y Resilience4j 2.4.0: 10 proyectos en total.
+> - S15 no cambia versiones: agrega Actuator + Micrometer Prometheus a 5 servicios y **Prometheus 3.16.0** + **Grafana 13.3.2** como herramientas externas.
+> - Durante S15 el MySQL portable se usó en **3307** porque el servicio `MySQL84` ocupaba 3306; para la entrega se vuelve a 3306 (ver [[37 S15 - Registro de instalación]]).
